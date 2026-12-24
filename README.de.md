@@ -20,7 +20,7 @@ Ein Orca-Plugin, das lokale Modell-Nutzungsdaten (`orca-usage-readings.json`) ü
 ## Installation
 
 ```sh
-orca plugin install samons/orca-quota-guard
+orca plugin install jileshijie/orca-quota-guard
 ```
 
 ## Berechtigungen

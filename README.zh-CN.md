@@ -20,7 +20,7 @@
 ## 安装
 
 ```sh
-orca plugin install samons/orca-quota-guard
+orca plugin install jileshijie/orca-quota-guard
 ```
 
 ## 权限说明
