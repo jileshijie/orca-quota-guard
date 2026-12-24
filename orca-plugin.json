@@ -1,0 +1,117 @@
+{
+  "manifestVersion": 2,
+  "id": "quota-guard",
+  "name": "Quota Guard",
+  "version": "0.1.0",
+  "description": "Monitors Orca model usage readings and blocks automated agent launches/prompts when remaining quota drops to or below the configured threshold (default 10%).",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "quota-guard",
+        "title": "Quota Guard",
+        "icon": "gauge",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "quota-guard.refresh",
+        "title": "Quota Guard: Refresh Usage"
+      },
+      {
+        "id": "quota-guard.toggle",
+        "title": "Quota Guard: Toggle Guard"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "quota-guard-status",
+        "text": "Quota --",
+        "icon": "gauge",
+        "tone": "neutral",
+        "tooltip": "Quota Guard: click to refresh usage readings",
+        "command": "quota-guard.refresh"
+      }
+    ],
+    "hooks": [
+      {
+        "event": "agent.launch.before",
+        "onError": "pass"
+      },
+      {
+        "event": "agent.prompt.before",
+        "onError": "pass"
+      }
+    ],
+    "settings": [
+      {
+        "key": "minRemainingPercent",
+        "title": "Minimum remaining quota (%)",
+        "description": "Trigger guard when remaining quota is at or below this percentage (e.g. 10 means stop at 90% used).",
+        "type": "integer",
+        "default": 10,
+        "minimum": 1,
+        "maximum": 50
+      },
+      {
+        "key": "providerFilter",
+        "title": "Watched provider",
+        "description": "Watch all providers (matching the agent being launched/prompted) or limit the guard to one provider.",
+        "type": "string",
+        "default": "all",
+        "enum": ["all", "antigravity", "codex", "claude", "copilot"],
+        "enumLabels": ["All (match agent)", "Antigravity", "Codex", "Claude", "Copilot"]
+      },
+      {
+        "key": "actionMode",
+        "title": "Action at threshold",
+        "description": "Choose whether to block automated agent launches/prompts or only send a desktop notification.",
+        "type": "string",
+        "default": "block",
+        "enum": ["block", "notify"],
+        "enumLabels": ["Block & notify", "Notify only"]
+      },
+      {
+        "key": "includeSession",
+        "title": "Monitor session (5h) windows",
+        "description": "Include short-window session limits such as session and gemini-5h.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "includeWeekly",
+        "title": "Monitor weekly windows",
+        "description": "Include weekly quota limits such as weekly and gemini-weekly.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "pollIntervalSeconds",
+        "title": "Polling interval (seconds)",
+        "description": "How often to re-read orca-usage-readings.json.",
+        "type": "integer",
+        "default": 60,
+        "minimum": 15,
+        "maximum": 600
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "notifications:show"
+    }
+  ]
+}
