@@ -20,7 +20,7 @@ An Orca plugin that monitors local model usage readings (`orca-usage-readings.js
 ## Install
 
 ```sh
-orca plugin install samons/orca-quota-guard
+orca plugin install jileshijie/orca-quota-guard
 ```
 
 ## Permissions
