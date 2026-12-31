@@ -29,6 +29,10 @@ orca plugin install jileshijie/orca-quota-guard@main
 
 侧边栏跟随 Orca 界面语言，支持简体中文、英语、日语和德语，其他语言默认使用英语。展开侧边栏的**更多设置**即可使用本地化控件。Orca 原生设置和命令标题仍为英文。通知和拦截提示沿用面板上次同步的语言，首次同步前使用英文。切换语言后重新打开面板可立即同步。
 
+展开 **模型额度限制**，选择 Antigravity 的 Gemini、Claude、GPT 系列，或独立的 Codex、Claude Code、Copilot。滑动至 1%–50% 后点 **保存**。选择 **具体型号** 可填写 Antigravity 启动参数 `--model` 中的完整 ID，例如 `gemini-4-neon-high`。具体型号优先于系列，其次使用全局默认值。点 **还原** 清除单条规则。
+
+规则比较的是剩余额度。假设 Claude 设为 15%，GPT 设为 3%，共享余额还剩 8%，此时会预警，明确启动 Claude 会被拦截，GPT 仍能启动。单独设置阈值不会拆分实际额度，也无法限制单次请求的 token 数。
+
 **Settings → Plugins → Quota Guard**
 
 | 设置项 | 默认值 | 作用 |
@@ -46,9 +50,9 @@ orca plugin install jileshijie/orca-quota-guard@main
 
 ## 常见问题
 
-### 为什么 Gemini 还有余额，Antigravity 自动任务却被拦截？
+### Claude / GPT 周额度耗尽，Gemini 还能用吗？
 
-Claude / GPT 和 Gemini 分组展示。默认设置下，插件按目标提供商检查额度。任一受监控窗口达到阈值，都可能拦截该提供商的自动任务。若只想收到提醒，把 `actionMode` 设为 `notify`。
+可以。若启动命令明确指定 Gemini，只检查 Gemini 的受监控窗口。Orca 的自动提示词钩子没有当前模型 ID，插件不会沿用启动时的型号。模型未知时，只有同一账号的两组读数都表明所有适用阈值已触发才拦截，否则有低额度时会提醒并放行。缺少目标 Agent 时也放行。不会中断正在运行的对话。
 
 ### 能分别查看 Claude 和 GPT 的余额吗？
 

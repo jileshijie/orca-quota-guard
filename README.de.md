@@ -29,6 +29,10 @@ Die Angaben rechts zeigen das **Restkontingent**, die Balken den **Verbrauch**. 
 
 Die Seitenleiste übernimmt die Sprache von Orca (Deutsch, Englisch, Japanisch oder vereinfachtes Chinesisch, sonst Englisch). Unter **Weitere Einstellungen** findest du die übersetzten Optionen. Orcas eigene Einstellungs- und Befehlsnamen bleiben Englisch. Meldungen und Sperrgründe verwenden die zuletzt synchronisierte Sprache, anfangs Englisch. Öffne das Panel nach einem Sprachwechsel erneut, um sofort zu synchronisieren.
 
+Unter **Modellgrenzen** eine Antigravity-Familie (Gemini, Claude oder GPT) oder einen eigenständigen Anbieter (Codex, Claude Code oder Copilot) wählen, 1–50 % einstellen und **Speichern** drücken. Für **Einzelmodell** die vollständige Antigravity-ID aus `--model` eingeben, etwa `gemini-4-neon-high`. Einzelregeln haben Vorrang vor Familienwerten und dem Standard. **Zurücksetzen** entfernt eine Regel.
+
+Bei 15 % für Claude und 3 % für GPT lösen 8 % Restkontingent eine Warnung aus. Ein expliziter Claude-Start wird blockiert, GPT bleibt verfügbar. Das Kontingent bleibt gemeinsam. Die Regeln begrenzen keine Tokens pro Anfrage.
+
 **Settings → Plugins → Quota Guard**
 
 | Einstellung | Standard | Funktion |
@@ -46,9 +50,9 @@ In der Seitenleiste kannst du den Schwellenwert einstellen oder den Schutz pausi
 
 ## Häufige Fragen
 
-### Warum blockiert Quota Guard Antigravity trotz verfügbarem Gemini-Kontingent?
+### Kann Gemini trotz aufgebrauchtem Claude / GPT-Kontingent starten?
 
-Die Anzeige trennt Claude / GPT und Gemini. Die Prüfung gilt standardmäßig für den Zielanbieter. Erreicht oder unterschreitet ein überwachtes Fenster den Schwellenwert, kann das alle automatischen Anfragen an diesen Anbieter blockieren. Für reine Warnungen setze `actionMode` auf `notify`.
+Ja. Bei expliziter Gemini-Auswahl zählen nur überwachte Gemini-Fenster. Automatische Prompts enthalten keine aktuelle Modell-ID. Die Startauswahl wird daher nicht weiterverwendet. Bei unbekanntem Modell warnt das Plugin und lässt die Anfrage zu, sofern nicht beide Kontingente desselben Kontos alle Schwellen erreicht haben. Ohne Agentenkennung bleibt die Anfrage erlaubt. Laufende Gespräche bleiben aktiv.
 
 ### Gibt es getrennte Werte für Claude und GPT?
 

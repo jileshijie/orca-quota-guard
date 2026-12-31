@@ -17,6 +17,7 @@ export interface UsageEntry {
 }
 
 export interface GuardSettings {
+  modelThresholds: Record<string, number>
   minRemainingPercent: number
   providerFilter: ProviderFilter
   actionMode: ActionMode
@@ -25,15 +26,9 @@ export interface GuardSettings {
   pollIntervalSeconds: number
 }
 
-export interface QuotaSnapshot {
+export interface QuotaSnapshot extends GuardSettings {
   enabled: boolean
   status: 'ok' | 'triggered' | 'paused' | 'error'
-  minRemainingPercent: number
-  providerFilter: ProviderFilter
-  actionMode: ActionMode
-  includeSession: boolean
-  includeWeekly: boolean
-  pollIntervalSeconds: number
   lowestRemainingPercent: number | null
   breachedKeys: string[]
   entries: UsageEntry[]

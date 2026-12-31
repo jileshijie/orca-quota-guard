@@ -1,3 +1,4 @@
+import { readRules } from './modelRules'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { mockHost, mount } from 'orca/testing'
@@ -6,6 +7,7 @@ import type { QuotaSnapshot } from './protocol'
 
 const mockSnapshot: QuotaSnapshot = {
   enabled: true,
+  modelThresholds: {},
   status: 'triggered',
   minRemainingPercent: 10,
   providerFilter: 'all',
@@ -92,11 +94,29 @@ describe('Quota Guard panel', () => {
       assert.ok(view.find({ type: 'Text', text: weekly }))
       const date = new Date(entry.resetAtMs).toLocaleString(stored)
       assert.ok(view.findAll({ type: 'Text' }).some(item => item.text?.includes(date)))
-      await view.toggle({ type: 'Collapsible' })
+      await view.toggle(view.findAll({ type: 'Collapsible' })[1])
       await view.select({ type: 'Select', label: action }, 'notify')
       assert.equal(host.data().settings.actionMode, 'notify')
       assert.deepEqual(view.errors, [])
       assert.deepEqual(view.refusals, [])
     })
   }
+})
+
+it('saves an exact Antigravity override and resets it without changing the global limit', async () => {
+  const host = mockHost({ requests: {
+    'quota.getState': () => mockSnapshot,
+    'quota.refresh': () => ({ ...mockSnapshot, modelThresholds: readRules(host.data().storage.modelThresholds) })
+  } })
+  const view = await mount(panelModule, { host, locale: 'en' })
+  await view.toggle({ type: 'Collapsible', label: 'Model thresholds' })
+  await view.select({ type: 'Select', label: 'Model thresholds' }, 'exact')
+  await view.type({ type: 'Input' }, 'gemini-4-neon-high')
+  await view.slide({ type: 'Slider', label: 'Remaining threshold' }, 17)
+  await view.press({ type: 'Button', text: 'Save' })
+  assert.deepEqual(host.data().storage.modelThresholds, { 'gemini-4-neon-high': 17 })
+  await view.press({ type: 'Button', text: 'Reset' })
+  assert.deepEqual(host.data().storage.modelThresholds, {})
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
 })

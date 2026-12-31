@@ -1,7 +1,9 @@
+import { family, limits, rulesKey, targets } from './modelRules'
 import { language, localeKey, messages, quotaLabel as describeQuota } from './i18n'
 import {
   atom, env, settings, storage, Collapsible, Select,
   Badge,
+  Input,
   Button,
   Card,
   EmptyState,
@@ -78,6 +80,62 @@ async function save(key: string, value: boolean | string | number) {
   }
 }
 
+const selectedTarget = atom('gemini')
+const customId = atom('')
+const draftLimit = atom<number | null>(null)
+const savingRule = atom(false)
+
+function ModelRules({ snapshot }: { snapshot: QuotaSnapshot }) {
+  const t = messages(env.locale)
+  const selected = read(selectedTarget)
+  const id = selected === 'exact' ? read(customId).trim().toLowerCase() : selected
+  const valid = selected !== 'exact' || (!!family(id) && id.includes('-'))
+  const rules = snapshot.modelThresholds
+  const percent = read(draftLimit) ?? (valid ? rules[id] ?? rules[family(id) ?? ''] : undefined) ?? snapshot.minRemainingPercent
+  const busy = read(savingRule)
+  async function change(key: string, value?: number) {
+    set(savingRule, true)
+    try {
+      const updated = { ...rules }
+      if (value === undefined) delete updated[key]
+      else updated[key] = value
+      await storage.set(rulesKey, updated)
+      await refresh()
+      set(draftLimit, null)
+      set(saveFailed, false)
+    } catch {
+      set(saveFailed, true)
+    } finally {
+      set(savingRule, false)
+    }
+  }
+  return (
+    <Collapsible title={t.rules}>
+      <Stack gap="sm">
+        <Text muted size="xs">{t.ruleHint}</Text>
+        {Object.entries(rules).map(([key, value]) => (
+          <Row key={key} justify="between">
+            <Text size="xs">{targets[key as keyof typeof targets] ?? key} · {value}%</Text>
+            <Button size="xs" variant="outline" disabled={busy}
+              onPress={() => void change(key)}>{t.resetRule}</Button>
+          </Row>
+        ))}
+        <Select label={t.rules} value={selected} disabled={busy}
+          options={[...Object.entries(targets).map(([value, label]) => ({ value, label })),
+            { value: 'exact', label: t.exact }]}
+          onChange={value => { set(selectedTarget, value); set(draftLimit, null) }} />
+        {selected === 'exact' && <Input label={t.modelId} placeholder="gemini-4-neon-high" maxLength={100}
+          disabled={busy} value={read(customId)} invalid={!!id && !valid}
+          onChange={value => { set(customId, value); set(draftLimit, null) }} />}
+        <Slider label={t.threshold} min={1} max={50} step={1} showValue value={percent}
+          disabled={busy} onChange={value => set(draftLimit, value)} />
+        <Button disabled={busy || !valid} onPress={() => void change(id, percent)}>{t.save}</Button>
+        {read(saveFailed) && <Text>{t.saveError}</Text>}
+      </Stack>
+    </Collapsible>
+  )
+}
+
 function Options({ snapshot }: { snapshot: QuotaSnapshot }) {
   const t = messages(env.locale)
   return (
@@ -113,7 +171,14 @@ function groupEntries(entries: UsageEntry[]) {
   return [...groups.values()]
 }
 
-function QuotaCards({ entries, threshold }: { entries: UsageEntry[]; threshold: number }) {
+function RuleSummary({ entry, snapshot }: { entry: UsageEntry; snapshot: QuotaSnapshot }) {
+  const t = messages(env.locale)
+  const { low, high } = limits(entry, snapshot)
+  if (low === high && high === snapshot.minRemainingPercent) return null
+  return <Text muted size="xs">{t.threshold} {low === high ? high : `${low}–${high}`}%</Text>
+}
+
+function QuotaCards({ entries, snapshot }: { entries: UsageEntry[]; snapshot: QuotaSnapshot }) {
   const t = messages(env.locale)
   return (
     <>
@@ -121,8 +186,9 @@ function QuotaCards({ entries, threshold }: { entries: UsageEntry[]; threshold: 
         <Card key={entries[0].key} title={quotaLabel(entries[0]).group}>
           <Stack gap="sm">
             <Text muted size="xs">{t.account} {shortAccount(entries[0].account)}</Text>
+            <RuleSummary entry={entries[0]} snapshot={snapshot} />
             {entries.map((entry) => (
-              <EntryRow key={entry.key} entry={entry} threshold={threshold} />
+              <EntryRow key={entry.key} entry={entry} threshold={limits(entry, snapshot).high} />
             ))}
           </Stack>
         </Card>
@@ -212,7 +278,7 @@ export default function Panel() {
             onChange={(checked) => void toggleEnabled(checked)}
           />
           <Slider
-            label={`${t.threshold} ${snapshot.minRemainingPercent}% (${t.used} ≥ ${100 - snapshot.minRemainingPercent}%)`}
+            label={`${t.global} · ${t.threshold} ${snapshot.minRemainingPercent}% (${t.used} ≥ ${100 - snapshot.minRemainingPercent}%)`}
             value={snapshot.minRemainingPercent}
             min={1}
             max={50}
@@ -228,6 +294,7 @@ export default function Panel() {
               {t.refresh}
             </Button>
           </Row>
+          <ModelRules snapshot={snapshot} />
           <Options snapshot={snapshot} />
         </Stack>
       </Card>
@@ -241,7 +308,7 @@ export default function Panel() {
           <Text weight="semibold" size="xs" muted>
             {t.current}
           </Text>
-          <QuotaCards entries={latestEntries} threshold={snapshot.minRemainingPercent} />
+          <QuotaCards entries={latestEntries} snapshot={snapshot} />
         </Stack>
       )}
 
@@ -252,7 +319,7 @@ export default function Panel() {
             <Text weight="semibold" size="xs" muted>
               {t.history}
             </Text>
-            <QuotaCards entries={otherEntries.slice(0, 6)} threshold={snapshot.minRemainingPercent} />
+            <QuotaCards entries={otherEntries.slice(0, 6)} snapshot={snapshot} />
           </Stack>
         </>
       )}

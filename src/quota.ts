@@ -1,3 +1,4 @@
+import { limits, limit, pool, family } from './modelRules'
 import { messages, quotaLabel } from './i18n'
 import type { GuardSettings, QuotaSnapshot, UsageEntry } from './protocol'
 
@@ -12,6 +13,7 @@ export interface RawReadingsFile {
 }
 
 export const DEFAULT_SETTINGS: GuardSettings = {
+  modelThresholds: {},
   minRemainingPercent: 10,
   providerFilter: 'all',
   actionMode: 'block',
@@ -41,14 +43,8 @@ export function isWindowIncluded(windowName: string, windowMinutes: number | nul
 }
 
 export function isProviderWatched(provider: string, settings: GuardSettings, targetAgent?: string | null): boolean {
-  if (settings.providerFilter !== 'all') {
-    return provider === settings.providerFilter
-  }
-  if (targetAgent) {
-    const normalized = normalizeProvider(targetAgent)
-    return provider === normalized
-  }
-  return true
+  return (settings.providerFilter === 'all' || provider === settings.providerFilter) &&
+    (targetAgent === undefined || (!!targetAgent && provider === normalizeProvider(targetAgent)))
 }
 
 export function parseReadings(
@@ -127,7 +123,7 @@ export function parseReadings(
       if (lowestRemainingPercent === null || entry.remainingPercent < lowestRemainingPercent) {
         lowestRemainingPercent = entry.remainingPercent
       }
-      if (entry.remainingPercent <= settings.minRemainingPercent) {
+      if (entry.remainingPercent <= limits(entry, settings).high) {
         entry.isBreached = true
         breachedKeys.push(entry.key)
       }
@@ -149,12 +145,7 @@ export function parseReadings(
   return {
     enabled,
     status,
-    minRemainingPercent: settings.minRemainingPercent,
-    providerFilter: settings.providerFilter,
-    actionMode: settings.actionMode,
-    includeSession: settings.includeSession,
-    includeWeekly: settings.includeWeekly,
-    pollIntervalSeconds: settings.pollIntervalSeconds,
+    ...settings,
     lowestRemainingPercent,
     breachedKeys,
     entries: parsed,
@@ -163,21 +154,33 @@ export function parseReadings(
   }
 }
 
-export function findBlockingEntry(
-  snapshot: QuotaSnapshot,
-  settings: GuardSettings,
-  targetAgent?: string | null
-): UsageEntry | null {
-  if (!snapshot.enabled || settings.actionMode !== 'block') return null
-  for (const entry of snapshot.entries) {
-    if (!entry.isLatestForWindow) continue
-    if (!isWindowIncluded(entry.windowName, entry.windowMinutes, settings)) continue
-    if (!isProviderWatched(entry.provider, settings, targetAgent)) continue
-    if (entry.remainingPercent <= settings.minRemainingPercent) {
-      return entry
-    }
+export function decideGuard(snapshot: QuotaSnapshot, targetAgent?: string | null, model?: string) {
+  if (!snapshot.enabled || snapshot.actionMode !== 'block') return
+  const candidates = snapshot.entries.filter(entry => entry.isLatestForWindow &&
+    isWindowIncluded(entry.windowName, entry.windowMinutes, snapshot) &&
+    isProviderWatched(entry.provider, snapshot, targetAgent ?? undefined))
+  const warning = candidates.find(e => e.isBreached)
+  if (!warning) return
+  const uncertain = { entry: warning, threshold: limits(warning, snapshot).high, deny: false }
+  if (!targetAgent) return uncertain
+  if (warning.provider !== 'antigravity') {
+    return { entry: warning, threshold: limits(warning, snapshot).high, deny: true }
   }
-  return null
+
+  const kind = model && family(model)
+  if (model && kind) {
+    const threshold = limit(snapshot, model)
+    const entry = candidates.find(e => pool(e) === (kind === 'gemini' ? 'gemini' : '3p') &&
+      e.remainingPercent <= threshold)
+    return entry && { entry, threshold, deny: true }
+  }
+
+  // No model on prompt events. A missing pool or mismatched accounts cannot prove a full block.
+  const reached = candidates.filter(e => pool(e) && e.remainingPercent <= limits(e, snapshot).low)
+  const entry = reached.find(e => pool(e) === 'gemini' &&
+    reached.some(other => pool(other) === '3p' && other.account === e.account))
+  if (!entry || candidates.some(e => !pool(e))) return uncertain
+  return { entry, threshold: limits(entry, snapshot).low, deny: true }
 }
 
 export function formatShortAccount(account: string): string {

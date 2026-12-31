@@ -48,6 +48,14 @@ const en = {
   launch: 'Agent launch blocked',
   prompt: 'Automated prompt blocked',
   lowest: 'Lowest balance',
+  rules: 'Model thresholds',
+  modelId: 'Exact Antigravity model ID',
+  save: 'Save',
+  resetRule: 'Reset',
+  ruleHint: 'Unspecified models use the family or global threshold. Claude and GPT share a balance.',
+  uncertain: 'Model unknown · allowed',
+  global: 'Default',
+  exact: 'Exact model',
   saveError: 'Could not save settings'
 }
 
@@ -89,6 +97,14 @@ const zh: typeof en = {
   launch: '已阻止启动 Agent',
   prompt: '已阻止自动提交提示词',
   lowest: '最低剩余额度',
+  rules: '模型额度限制',
+  modelId: 'Antigravity 具体模型 ID',
+  save: '保存',
+  resetRule: '还原',
+  ruleHint: '未单独设置的型号沿用系列或全局阈值。Claude 与 GPT 共用额度。',
+  uncertain: '模型未知 · 已放行',
+  global: '全局默认',
+  exact: '具体型号',
   saveError: '设置保存失败'
 }
 
@@ -130,6 +146,14 @@ const ja: typeof en = {
   launch: 'エージェントの起動をブロック',
   prompt: '自動送信をブロック',
   lowest: '最小残量',
+  rules: 'モデル別のしきい値',
+  modelId: 'Antigravity モデル ID',
+  save: '保存',
+  resetRule: '解除',
+  ruleHint: '個別指定がなければ系列または全体の設定を使用します。Claude と GPT は共通枠です。',
+  uncertain: 'モデル不明・許可',
+  global: '既定',
+  exact: '個別モデル',
   saveError: '設定を保存できません'
 }
 
@@ -171,6 +195,14 @@ const de: typeof en = {
   launch: 'Agentenstart blockiert',
   prompt: 'Automatische Anfrage blockiert',
   lowest: 'Niedrigster Restwert',
+  rules: 'Modellgrenzen',
+  modelId: 'Antigravity-Modell-ID',
+  save: 'Speichern',
+  resetRule: 'Zurücksetzen',
+  ruleHint: 'Ohne eigene Regel gilt der Familien- oder Standardwert. Claude und GPT teilen ein Kontingent.',
+  uncertain: 'Modell unbekannt · zugelassen',
+  global: 'Standard',
+  exact: 'Einzelmodell',
   saveError: 'Speichern fehlgeschlagen'
 }
 

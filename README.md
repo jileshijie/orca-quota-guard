@@ -29,6 +29,10 @@ Badges show **remaining quota** and bars show **usage**. In this example, Claude
 
 The sidebar follows Orca’s language (English, Simplified Chinese, Japanese or German, with English as the fallback). Use **More settings** in the sidebar for localized controls. Orca’s native settings and command titles stay in English. Alerts and blocking messages use the last language synced by the panel, initially English. Reopen the panel after switching languages to sync immediately.
 
+Open **Model thresholds**, choose an Antigravity family (Gemini, Claude or GPT) or a standalone provider (Codex, Claude Code or Copilot), set 1%–50% and select **Save**. For **Exact model**, enter the full Antigravity `--model` ID such as `gemini-4-neon-high`. Exact overrides take precedence over family and global thresholds. **Reset** removes one rule.
+
+With Claude at 15% and GPT at 3%, an 8% shared balance triggers an alert and blocks an explicit Claude launch while allowing GPT. Thresholds use remaining quota. They neither split shared balances nor cap tokens per request.
+
 **Settings → Plugins → Quota Guard**
 
 | Setting | Default | Purpose |
@@ -46,9 +50,9 @@ Use the sidebar slider to adjust the threshold or the switch to pause protection
 
 ## Frequently asked questions
 
-### Why was my Antigravity task blocked when Gemini still had quota?
+### Can Gemini still run if Claude / GPT has exhausted its weekly quota?
 
-The panel separates Claude / GPT and Gemini. By default, the guard checks the target provider. Any monitored window at or below the threshold can block automation for that provider. Set `actionMode` to `notify` to keep receiving alerts without blocking.
+Yes. An explicit Gemini launch checks only monitored Gemini windows. Automated prompt hooks lack a current model ID, so the plugin discards any earlier launch selection. For unknown models it warns and allows on partial breaches. It blocks only when both pools for the same account have reached every applicable limit. Missing agent identity allows the request. Running conversations continue.
 
 ### Can I see separate Claude and GPT balances?
 
