@@ -65,7 +65,7 @@ function quotaLabel(entry: UsageEntry) {
   const match = entry.provider === 'antigravity' && /^(gemini|3p)-(5h|weekly)$/.exec(entry.windowName)
   if (!match) return { group: entry.provider, period: entry.windowName }
   return {
-    group: 'Antigravity · ' + (match[1] === 'gemini' ? 'Gemini' : '3P'),
+    group: 'Antigravity · ' + (match[1] === 'gemini' ? 'Gemini' : 'Claude / GPT'),
     period: match[2] === '5h' ? '5 小时' : '每周'
   }
 }
@@ -113,7 +113,7 @@ function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold: number }
         </Text>
         <Badge tone={tone}>{entry.remainingPercent === 0 ? '已耗尽 · ' : ''}剩余 {entry.remainingPercent}%</Badge>
       </Row>
-      <Progress label={`${entry.provider} ${entry.windowName} used`} labelHidden value={entry.usedPercent} />
+      <Progress label={`${quotaLabel(entry).group} ${quotaLabel(entry).period} 已用`} labelHidden value={entry.usedPercent} />
       {entry.resetAtMs !== null && (
         <Text muted size="xs">重置时间 {new Date(entry.resetAtMs).toLocaleString('zh-CN')}</Text>
       )}

@@ -48,7 +48,7 @@ describe('Quota Guard panel', () => {
     assert.equal(view.refusals.length, 0)
   })
 
-  it('puts exhausted 3P weekly first and keeps all four balances separate', async () => {
+  it('puts exhausted Claude / GPT weekly first and keeps all four balances separate', async () => {
     const entries = ['gemini-5h', '3p-5h', 'gemini-weekly', '3p-weekly'].map((windowName, i) => ({
       ...mockSnapshot.entries[0],
       key: 'local|antigravity|acc-1|' + windowName,
@@ -66,7 +66,7 @@ describe('Quota Guard panel', () => {
     })
     const view = await mount(panelModule, { host })
     assert.deepEqual(view.findAll({ type: 'Card' }).map(card => card.props.title).slice(1),
-      ['Antigravity · 3P', 'Antigravity · Gemini'])
+      ['Antigravity · Claude / GPT', 'Antigravity · Gemini'])
     assert.equal(view.find({ type: 'Badge', text: /已耗尽.*0/ })?.props.tone, 'danger')
     assert.deepEqual(view.findAll({ type: 'Progress' }).map(bar => bar.props.value), [100, 12, 75, 29])
     assert.equal(view.findAll({ type: 'Text', text: '每周' }).length, 2)

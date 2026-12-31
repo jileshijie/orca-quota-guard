@@ -4,7 +4,7 @@
 
 Ein Orca-Plugin, das lokale Modell-Nutzungsdaten (`orca-usage-readings.json`) überwacht und automatisierte Agent-Starts sowie Prompts blockiert, sobald das verbleibende Kontingent auf oder unter einen konfigurierbaren Schwellenwert fällt (Standard: **10 % verbleibend** / 90 % verbraucht).
 
-Antigravity zeigt für Gemini und 3P getrennte 5-Stunden- und Wochenkontingente. Aufgebrauchte Kontingente stehen oben.
+Antigravity zeigt für Gemini und Claude / GPT getrennte 5-Stunden- und Wochenkontingente. Aufgebrauchte Kontingente stehen oben.
 
 ## Funktionen
 
