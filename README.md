@@ -6,11 +6,19 @@ An Orca plugin that monitors local model usage readings (`orca-usage-readings.js
 
 Antigravity shows separate Gemini and Claude / GPT quota groups with 5-hour and weekly balances. Exhausted windows appear first.
 
+## Reading the sidebar
+
+Open **Quota Guard** in Orca’s right sidebar. Set the remaining quota threshold with the slider and click **刷新** (Refresh) to read the latest local data.
+
+The badges show **remaining quota** and the bars show **usage**. In this example, Claude / GPT has 80% left in its 5-hour window but **0% left for the week**, triggering protection. Check the reset time below each bar. Gemini still has 40% of its weekly quota.
+
+![Quota Guard demo with an exhausted Claude / GPT weekly quota and separate Gemini balances](docs/images/quota-guard.png)
+
 ## Features
 
 - **Automatic Guard Hooks**: Uses `agent.launch.before` and `agent.prompt.before` (with `onError: "pass"` so plugin errors never stall Orca).
 - **Latest-Account Selection**: Per provider and window, tracks the most recently sampled non-`default` account so stale, drained accounts do not trigger false positives.
-- **Sidebar Panel & Status Bar**: Shows active usage windows, remaining percentage progress bars, enable/pause toggle, threshold slider (1%–50%), and manual refresh.
+- **Sidebar Panel & Status Bar**: Shows active usage windows, usage bars, enable/pause toggle, threshold slider (1%–50%), and manual refresh.
 - **Configurable Settings**: Under **Settings → Plugins → Quota Guard**:
   - `minRemainingPercent` (default `10`, range `1`–`50`)
   - `providerFilter` (`all`, `antigravity`, `codex`, `claude`, `copilot`)
