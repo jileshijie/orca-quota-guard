@@ -27,6 +27,8 @@ Die Angaben rechts zeigen das **Restkontingent**, die Balken den **Verbrauch**. 
 
 ## Warnungen und Sperren konfigurieren
 
+Die Seitenleiste übernimmt die Sprache von Orca (Deutsch, Englisch, Japanisch oder vereinfachtes Chinesisch, sonst Englisch). Unter **Weitere Einstellungen** findest du die übersetzten Optionen. Orcas eigene Einstellungs- und Befehlsnamen bleiben Englisch. Meldungen und Sperrgründe verwenden die zuletzt synchronisierte Sprache, anfangs Englisch. Öffne das Panel nach einem Sprachwechsel erneut, um sofort zu synchronisieren.
+
 **Settings → Plugins → Quota Guard**
 
 | Einstellung | Standard | Funktion |
@@ -54,7 +56,7 @@ Die gemeinsamen Zeitfenster `3p-5h` und `3p-weekly` im Beispiel liefern keine Ve
 
 ### Warum ändert sich der Wert beim Aktualisieren nicht?
 
-**刷新** (Aktualisieren) liest die lokale Datei `orca-usage-readings.json` erneut. Orcas Messwerte können einige Minuten zurückliegen. Pro Anbieter und Zeitfenster zählt das zuletzt erfasste Konto außer `default`. Nur wenn kein anderes Konto vorliegt, gilt `default`.
+**Aktualisieren** liest die lokale Datei `orca-usage-readings.json` erneut. Orcas Messwerte können einige Minuten zurückliegen. Pro Anbieter und Zeitfenster zählt das zuletzt erfasste Konto außer `default`. Nur wenn kein anderes Konto vorliegt, gilt `default`.
 
 ## Hooks und Berechtigungen
 

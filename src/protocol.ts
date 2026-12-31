@@ -33,6 +33,7 @@ export interface QuotaSnapshot {
   actionMode: ActionMode
   includeSession: boolean
   includeWeekly: boolean
+  pollIntervalSeconds: number
   lowestRemainingPercent: number | null
   breachedKeys: string[]
   entries: UsageEntry[]

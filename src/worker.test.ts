@@ -1,3 +1,4 @@
+import { messages } from './i18n'
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { buildDenyReason, DEFAULT_SETTINGS, findBlockingEntry, parseReadings } from './quota'
@@ -31,7 +32,10 @@ describe('quota guard logic', () => {
 
     const blocking = findBlockingEntry(snapshot, DEFAULT_SETTINGS, 'antigravity')
     assert.ok(blocking)
-    assert.match(buildDenyReason(blocking, 10), /10% remaining/)
+    assert.match(buildDenyReason(blocking, 10), /Left 10%/)
+    assert.match(buildDenyReason(blocking, 10, messages('de-DE')), /Übrig 10%/)
+    assert.match(buildDenyReason(blocking, 10, messages('ja-JP')), /残り 10%/)
+    assert.match(buildDenyReason(blocking, 10, messages('zh-Hans')), /剩余 10%/)
 
     // Unrelated provider is not blocked
     assert.equal(findBlockingEntry(snapshot, DEFAULT_SETTINGS, 'codex'), null)

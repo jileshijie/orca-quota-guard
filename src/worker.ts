@@ -1,3 +1,4 @@
+import { localeKey, messages, type Messages } from './i18n'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +8,6 @@ import {
   buildDenyReason,
   DEFAULT_SETTINGS,
   findBlockingEntry,
-  formatShortAccount,
   parseReadings,
   type RawReadingsFile
 } from './quota'
@@ -83,29 +83,29 @@ async function notifySafe(orca: OrcaWorkerApi, title: string, body: string): Pro
   }
 }
 
-async function updateStatusBar(orca: OrcaWorkerApi, snapshot: QuotaSnapshot): Promise<void> {
+async function updateStatusBar(orca: OrcaWorkerApi, snapshot: QuotaSnapshot, t: Messages): Promise<void> {
   try {
     if (!orca.host.has('statusBar.update')) return
-    let text = 'Quota --'
+    let text = t.quota + " --"
     let tone: 'neutral' | 'success' | 'warning' | 'danger' = 'neutral'
-    let tooltip = `Quota Guard: threshold ${snapshot.minRemainingPercent}% remaining`
+    let tooltip = `Quota Guard · ${t.threshold} ${snapshot.minRemainingPercent}%`
 
     if (!snapshot.enabled) {
-      text = 'Quota OFF'
+      text = t.quota + ' · ' + t.paused
       tone = 'neutral'
-      tooltip = 'Quota Guard is paused. Click to refresh.'
+      tooltip = t.paused + ' · ' + t.refresh
     } else if (snapshot.status === 'error') {
-      text = 'Quota !'
+      text = t.quota + ' !'
       tone = 'warning'
-      tooltip = `Quota Guard error: ${snapshot.error ?? 'Unable to read usage file'}`
+      tooltip = `Quota Guard · ${t.failed} · ${snapshot.error ?? ''}`
     } else if (snapshot.status === 'triggered' && snapshot.lowestRemainingPercent !== null) {
-      text = `Quota ${snapshot.lowestRemainingPercent}%!`
+      text = `${t.quota} ${snapshot.lowestRemainingPercent}%!`
       tone = 'danger'
-      tooltip = `Quota Guard TRIGGERED (${snapshot.breachedKeys.length} breached, threshold ${snapshot.minRemainingPercent}%)`
+      tooltip = `${t.triggered} (${snapshot.breachedKeys.length}) · ${t.threshold} ${snapshot.minRemainingPercent}%`
     } else if (snapshot.lowestRemainingPercent !== null) {
-      text = `Quota ${snapshot.lowestRemainingPercent}%`
+      text = `${t.quota} ${snapshot.lowestRemainingPercent}%`
       tone = snapshot.lowestRemainingPercent <= snapshot.minRemainingPercent + 10 ? 'warning' : 'success'
-      tooltip = `Quota Guard active: lowest remaining ${snapshot.lowestRemainingPercent}% (stop at ≤${snapshot.minRemainingPercent}%)`
+      tooltip = `${t.ok} · ${t.lowest} ${snapshot.lowestRemainingPercent}% · ${t.threshold} ${snapshot.minRemainingPercent}%`
     }
 
     await orca.host.call('statusBar.update', {
@@ -122,6 +122,10 @@ async function updateStatusBar(orca: OrcaWorkerApi, snapshot: QuotaSnapshot): Pr
 
 export default function activate(orca: OrcaWorkerApi): void {
   const readingsPath = defaultReadingsPath()
+  let t = messages('en')
+  async function loadLocale() {
+    t = messages(await orca.storage.get(localeKey).catch(() => null))
+  }
   let cachedSettings: GuardSettings = { ...DEFAULT_SETTINGS }
   let cachedSnapshot: QuotaSnapshot = {
     enabled: true,
@@ -131,6 +135,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     actionMode: DEFAULT_SETTINGS.actionMode,
     includeSession: DEFAULT_SETTINGS.includeSession,
     includeWeekly: DEFAULT_SETTINGS.includeWeekly,
+    pollIntervalSeconds: DEFAULT_SETTINGS.pollIntervalSeconds,
     lowestRemainingPercent: null,
     breachedKeys: [],
     entries: [],
@@ -140,7 +145,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   let timer: ReturnType<typeof setInterval> | null = null
 
   async function refresh(options?: { announce?: boolean }): Promise<QuotaSnapshot> {
-    const [settings, enabled] = await Promise.all([readSettings(orca), isEnabled(orca)])
+    const [settings, enabled] = await Promise.all([readSettings(orca), isEnabled(orca), loadLocale()])
     cachedSettings = settings
 
     let next: QuotaSnapshot
@@ -157,6 +162,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         actionMode: settings.actionMode,
         includeSession: settings.includeSession,
         includeWeekly: settings.includeWeekly,
+        pollIntervalSeconds: settings.pollIntervalSeconds,
         lowestRemainingPercent: null,
         breachedKeys: [],
         entries: [],
@@ -167,7 +173,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
 
     cachedSnapshot = next
-    await updateStatusBar(orca, next)
+    await updateStatusBar(orca, next, t)
     orca.panels.post('quota.updated', next)
 
     if (enabled && next.breachedKeys.length > 0) {
@@ -176,11 +182,11 @@ export default function activate(orca: OrcaWorkerApi): void {
       if (fresh.length > 0 || options?.announce) {
         const first = fresh[0] ?? next.entries.find((entry) => entry.isBreached)
         if (first) {
-          const modeLabel = settings.actionMode === 'block' ? '已拦截自动启动/提交' : '仅提醒'
+          const modeLabel = t[settings.actionMode]
           await notifySafe(
             orca,
-            'Quota Guard 额度告警',
-            `${first.provider} (${formatShortAccount(first.account)} · ${first.windowName}) 剩余 ${first.remainingPercent}%（阈值 ${settings.minRemainingPercent}%），${modeLabel}。`
+            'Quota Guard · ' + t.alert,
+            `${buildDenyReason(first, settings.minRemainingPercent, t)} · ${modeLabel}`
           )
         }
         for (const item of fresh) {
@@ -211,9 +217,9 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.hooks.on('agent.launch.before', (event, next) => {
     const blocking = findBlockingEntry(cachedSnapshot, cachedSettings, event.agent)
     if (blocking) {
-      const reason = buildDenyReason(blocking, cachedSettings.minRemainingPercent)
+      const reason = buildDenyReason(blocking, cachedSettings.minRemainingPercent, t)
       orca.log(`Blocked agent.launch.before (${event.agent}): ${reason}`)
-      void notifySafe(orca, 'Quota Guard 已阻止启动 Agent', reason)
+      void notifySafe(orca, 'Quota Guard · ' + t.launch, reason)
       return { deny: reason }
     }
     return next(event)
@@ -222,9 +228,9 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.hooks.on('agent.prompt.before', (event, next) => {
     const blocking = findBlockingEntry(cachedSnapshot, cachedSettings, event.agent)
     if (blocking) {
-      const reason = buildDenyReason(blocking, cachedSettings.minRemainingPercent)
+      const reason = buildDenyReason(blocking, cachedSettings.minRemainingPercent, t)
       orca.log(`Blocked agent.prompt.before (${event.agent ?? 'unknown'}): ${reason}`)
-      void notifySafe(orca, 'Quota Guard 已阻止自动 Prompt', reason)
+      void notifySafe(orca, 'Quota Guard · ' + t.prompt, reason)
       return { deny: reason }
     }
     return next(event)
@@ -248,15 +254,19 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.commands.register('quota-guard.refresh', async () => {
     const snapshot = await refresh({ announce: false })
-    if (snapshot.error) return `Quota Guard error: ${snapshot.error}`
-    return `Quota Guard: ${snapshot.status}, lowest remaining ${snapshot.lowestRemainingPercent ?? '--'}% (threshold ${snapshot.minRemainingPercent}%).`
+    if (snapshot.error) return `Quota Guard · ${t.failed} · ${snapshot.error}`
+    return `Quota Guard · ${t[snapshot.status]} · ${t.lowest} ${snapshot.lowestRemainingPercent ?? '--'}% · ${t.threshold} ${snapshot.minRemainingPercent}%`
   })
 
   orca.commands.register('quota-guard.toggle', async () => {
     const current = await isEnabled(orca)
     await orca.storage.set(STORAGE_ENABLED, !current)
     const snapshot = await refresh({ announce: false })
-    return `Quota Guard is now ${snapshot.enabled ? 'ENABLED' : 'PAUSED'}.`
+    return `Quota Guard · ${t[snapshot.status]}`
+  })
+
+  orca.storage.onDidChange(({ key }) => {
+    if (key === localeKey) void loadLocale().then(() => updateStatusBar(orca, cachedSnapshot, t))
   })
 
   orca.settings.onDidChange(() => {

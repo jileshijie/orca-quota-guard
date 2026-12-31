@@ -1,3 +1,4 @@
+import { messages, quotaLabel } from './i18n'
 import type { GuardSettings, QuotaSnapshot, UsageEntry } from './protocol'
 
 export interface RawSeries {
@@ -153,6 +154,7 @@ export function parseReadings(
     actionMode: settings.actionMode,
     includeSession: settings.includeSession,
     includeWeekly: settings.includeWeekly,
+    pollIntervalSeconds: settings.pollIntervalSeconds,
     lowestRemainingPercent,
     breachedKeys,
     entries: parsed,
@@ -184,6 +186,8 @@ export function formatShortAccount(account: string): string {
   return account.slice(0, 8)
 }
 
-export function buildDenyReason(entry: UsageEntry, minRemainingPercent: number): string {
-  return `Quota Guard: ${entry.provider} (${formatShortAccount(entry.account)} · ${entry.windowName}) has ${entry.remainingPercent}% remaining (threshold ${minRemainingPercent}%).`
+export function buildDenyReason(entry: UsageEntry, minRemainingPercent: number, t = messages('en')): string {
+  const { group, period } = quotaLabel(entry, t)
+  const account = entry.account === 'default' ? t.defaultAccount : formatShortAccount(entry.account)
+  return `${group} (${account} · ${period}) · ${t.remaining} ${entry.remainingPercent}% · ${t.threshold} ${minRemainingPercent}%`
 }

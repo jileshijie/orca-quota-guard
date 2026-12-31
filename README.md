@@ -27,6 +27,8 @@ Badges show **remaining quota** and bars show **usage**. In this example, Claude
 
 ## How to configure quota alerts and blocking
 
+The sidebar follows Orca’s language (English, Simplified Chinese, Japanese or German, with English as the fallback). Use **More settings** in the sidebar for localized controls. Orca’s native settings and command titles stay in English. Alerts and blocking messages use the last language synced by the panel, initially English. Reopen the panel after switching languages to sync immediately.
+
 **Settings → Plugins → Quota Guard**
 
 | Setting | Default | Purpose |
@@ -54,7 +56,7 @@ The example uses shared `3p-5h` and `3p-weekly` windows. Those readings cannot i
 
 ### Why does refreshing show the same quota?
 
-**刷新** (Refresh) rereads Orca’s local `orca-usage-readings.json`. Samples may lag by a few minutes. For each provider and window, the plugin selects the latest non-`default` account and falls back to `default` only when necessary.
+**Refresh** rereads Orca’s local `orca-usage-readings.json`. Samples may lag by a few minutes. For each provider and window, the plugin selects the latest non-`default` account and falls back to `default` only when necessary.
 
 ## Hooks and permissions
 

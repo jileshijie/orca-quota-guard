@@ -4,7 +4,7 @@
   "publisher": "jileshijie",
   "license": "MIT",
   "name": "Quota Guard",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Monitors Orca model usage readings and blocks automated agent launches/prompts when remaining quota drops to or below the configured threshold (default 10%).",
   "engines": {
     "orca": ">=1.4.248"

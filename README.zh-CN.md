@@ -27,6 +27,8 @@ orca plugin install jileshijie/orca-quota-guard@main
 
 ## 如何设置额度提醒和自动拦截？
 
+侧边栏跟随 Orca 界面语言，支持简体中文、英语、日语和德语，其他语言默认使用英语。展开侧边栏的**更多设置**即可使用本地化控件。Orca 原生设置和命令标题仍为英文。通知和拦截提示沿用面板上次同步的语言，首次同步前使用英文。切换语言后重新打开面板可立即同步。
+
 **Settings → Plugins → Quota Guard**
 
 | 设置项 | 默认值 | 作用 |

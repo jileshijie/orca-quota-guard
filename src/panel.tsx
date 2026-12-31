@@ -1,5 +1,6 @@
+import { language, localeKey, messages, quotaLabel as describeQuota } from './i18n'
 import {
-  atom,
+  atom, env, settings, storage, Collapsible, Select,
   Badge,
   Button,
   Card,
@@ -25,15 +26,16 @@ const snapshotAtom = atom<QuotaSnapshot | null>(null)
 const busyAtom = atom(false)
 
 function shortAccount(account: string): string {
-  if (account === 'default') return 'default'
+  if (account === 'default') return messages(env.locale).defaultAccount
   return account.length > 10 ? account.slice(0, 8) : account
 }
 
 function statusBadge(snapshot: QuotaSnapshot): { label: string; tone: 'success' | 'danger' | 'neutral' | 'warning' } {
-  if (!snapshot.enabled || snapshot.status === 'paused') return { label: '已暂停', tone: 'neutral' }
-  if (snapshot.status === 'error') return { label: '读取异常', tone: 'warning' }
-  if (snapshot.status === 'triggered') return { label: '已触发保护', tone: 'danger' }
-  return { label: '监控中', tone: 'success' }
+  const t = messages(env.locale)
+  if (!snapshot.enabled || snapshot.status === 'paused') return { label: t.paused, tone: 'neutral' }
+  if (snapshot.status === 'error') return { label: t.error, tone: 'warning' }
+  if (snapshot.status === 'triggered') return { label: t.triggered, tone: 'danger' }
+  return { label: t.ok, tone: 'success' }
 }
 
 async function refresh(): Promise<void> {
@@ -62,12 +64,42 @@ async function updateThreshold(value: number): Promise<void> {
 }
 
 function quotaLabel(entry: UsageEntry) {
-  const match = entry.provider === 'antigravity' && /^(gemini|3p)-(5h|weekly)$/.exec(entry.windowName)
-  if (!match) return { group: entry.provider, period: entry.windowName }
-  return {
-    group: 'Antigravity · ' + (match[1] === 'gemini' ? 'Gemini' : 'Claude / GPT'),
-    period: match[2] === '5h' ? '5 小时' : '每周'
+  return describeQuota(entry, messages(env.locale))
+}
+
+const saveFailed = atom(false)
+
+async function save(key: string, value: boolean | string | number) {
+  try {
+    await settings.set(key, value)
+    set(saveFailed, false)
+  } catch {
+    set(saveFailed, true)
   }
+}
+
+function Options({ snapshot }: { snapshot: QuotaSnapshot }) {
+  const t = messages(env.locale)
+  return (
+    <Collapsible title={t.settings}>
+      <Stack gap="sm">
+        <Select label={t.provider} value={snapshot.providerFilter}
+          options={['all', 'antigravity', 'codex', 'claude', 'copilot'].map(value => ({
+            value, label: value === 'all' ? t.all : value
+          }))} onChange={value => void save('providerFilter', value)} />
+        <Select label={t.action} value={snapshot.actionMode}
+          options={[{ value: 'block', label: t.block }, { value: 'notify', label: t.notify }]}
+          onChange={value => void save('actionMode', value)} />
+        <Switch label={t.shortWindow} checked={snapshot.includeSession}
+          onChange={value => void save('includeSession', value)} />
+        <Switch label={t.weekly} checked={snapshot.includeWeekly}
+          onChange={value => void save('includeWeekly', value)} />
+        <Slider label={t.poll} min={15} max={600} step={1} showValue value={snapshot.pollIntervalSeconds}
+          onChange={value => void save('pollIntervalSeconds', value)} />
+        {read(saveFailed) && <Text>{t.saveError}</Text>}
+      </Stack>
+    </Collapsible>
+  )
 }
 
 function groupEntries(entries: UsageEntry[]) {
@@ -82,12 +114,13 @@ function groupEntries(entries: UsageEntry[]) {
 }
 
 function QuotaCards({ entries, threshold }: { entries: UsageEntry[]; threshold: number }) {
+  const t = messages(env.locale)
   return (
     <>
       {groupEntries(entries).map((entries) => (
         <Card key={entries[0].key} title={quotaLabel(entries[0]).group}>
           <Stack gap="sm">
-            <Text muted size="xs">账号 {shortAccount(entries[0].account)}</Text>
+            <Text muted size="xs">{t.account} {shortAccount(entries[0].account)}</Text>
             {entries.map((entry) => (
               <EntryRow key={entry.key} entry={entry} threshold={threshold} />
             ))}
@@ -99,6 +132,7 @@ function QuotaCards({ entries, threshold }: { entries: UsageEntry[]; threshold: 
 }
 
 function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold: number }) {
+  const t = messages(env.locale)
   const tone: 'danger' | 'warning' | 'neutral' = entry.remainingPercent === 0 || entry.isBreached
     ? 'danger'
     : entry.remainingPercent <= threshold + 10
@@ -111,15 +145,15 @@ function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold: number }
         <Text weight="medium" size="sm">
           {quotaLabel(entry).period}
         </Text>
-        <Badge tone={tone}>{entry.remainingPercent === 0 ? '已耗尽 · ' : ''}剩余 {entry.remainingPercent}%</Badge>
+        <Badge tone={tone}>{entry.remainingPercent === 0 ? t.empty + ' · ' : ''}{t.remaining} {entry.remainingPercent}%</Badge>
       </Row>
-      <Progress label={`${quotaLabel(entry).group} ${quotaLabel(entry).period} 已用`} labelHidden value={entry.usedPercent} />
+      <Progress label={`${quotaLabel(entry).group} ${quotaLabel(entry).period} ${t.used}`} labelHidden value={entry.usedPercent} />
       {entry.resetAtMs !== null && (
-        <Text muted size="xs">重置时间 {new Date(entry.resetAtMs).toLocaleString('zh-CN')}</Text>
+        <Text muted size="xs">{t.reset} {new Date(entry.resetAtMs).toLocaleString(language(env.locale))}</Text>
       )}
       <Row justify="between" align="center">
         <Text muted size="xs">
-          已用 {entry.usedPercent}%
+          {t.used} {entry.usedPercent}%
         </Text>
         <Text muted size="xs">
           <RelativeTime at={entry.sampledAtMs} />
@@ -130,18 +164,30 @@ function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold: number }
 }
 
 export function setup(ctx: PanelContext): void {
-  ctx.subscriptions.push(plugin.on('quota.updated', (next) => set(snapshotAtom, next)))
+  let synced = ''
+  function syncLocale() {
+    const locale = language(env.locale)
+    if (locale === synced) return
+    synced = locale
+    void storage.set(localeKey, locale).catch(() => { synced = '' })
+  }
+  syncLocale()
+  ctx.subscriptions.push(plugin.on('quota.updated', (next) => {
+    syncLocale()
+    set(snapshotAtom, next)
+  }))
   void plugin.request('quota.getState').then((next) => set(snapshotAtom, next))
 }
 
 export default function Panel() {
+  const t = messages(env.locale)
   const snapshot = read(snapshotAtom)
   const busy = read(busyAtom)
 
   if (!snapshot) {
     return (
       <Stack gap="md" align="center">
-        <Spinner label="正在加载额度监控状态" />
+        <Spinner label={t.loading} />
       </Stack>
     )
   }
@@ -157,16 +203,16 @@ export default function Panel() {
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </Row>
 
-      <Card title="保护开关">
+      <Card title={t.guard}>
         <Stack gap="sm">
           <Switch
-            label={snapshot.enabled ? '启用额度保护' : '额度保护已暂停'}
+            label={snapshot.enabled ? t.enable : t.paused}
             checked={snapshot.enabled}
             disabled={busy}
             onChange={(checked) => void toggleEnabled(checked)}
           />
           <Slider
-            label={`剩余额度阈值：${snapshot.minRemainingPercent}%（已用 ≥ ${100 - snapshot.minRemainingPercent}%）`}
+            label={`${t.threshold} ${snapshot.minRemainingPercent}% (${t.used} ≥ ${100 - snapshot.minRemainingPercent}%)`}
             value={snapshot.minRemainingPercent}
             min={1}
             max={50}
@@ -176,23 +222,24 @@ export default function Panel() {
           />
           <Row justify="between" align="center">
             <Text muted size="xs">
-              动作：{snapshot.actionMode === 'block' ? '拦截自动启动/Prompt + 通知' : '仅通知'} · 范围：{snapshot.providerFilter}
+              {t[snapshot.actionMode]} · {snapshot.providerFilter === 'all' ? t.all : snapshot.providerFilter}
             </Text>
             <Button size="xs" variant="outline" icon="refresh" disabled={busy} onPress={() => void refresh()}>
-              刷新
+              {t.refresh}
             </Button>
           </Row>
+          <Options snapshot={snapshot} />
         </Stack>
       </Card>
 
       {snapshot.error ? (
-        <EmptyState title="无法读取额度数据" description={snapshot.error} icon="warning" />
+        <EmptyState title={t.failed} description={snapshot.error} icon="warning" />
       ) : latestEntries.length === 0 ? (
-        <EmptyState title="暂无用量读数" description="等待 Orca 写入 orca-usage-readings.json。" icon="gauge" />
+        <EmptyState title={t.noData} description={t.waiting + " · orca-usage-readings.json"} icon="gauge" />
       ) : (
         <Stack gap="xs">
           <Text weight="semibold" size="xs" muted>
-            当前额度（剩余最少的优先）
+            {t.current}
           </Text>
           <QuotaCards entries={latestEntries} threshold={snapshot.minRemainingPercent} />
         </Stack>
@@ -203,7 +250,7 @@ export default function Panel() {
           <Separator />
           <Stack gap="xs">
             <Text weight="semibold" size="xs" muted>
-              其他账号/历史记录（不触发拦截）
+              {t.history}
             </Text>
             <QuotaCards entries={otherEntries.slice(0, 6)} threshold={snapshot.minRemainingPercent} />
           </Stack>
@@ -211,7 +258,7 @@ export default function Panel() {
       )}
 
       <Text muted size="xs">
-        上次检查：<RelativeTime at={snapshot.checkedAtMs} />
+        {t.checked} <RelativeTime at={snapshot.checkedAtMs} />
       </Text>
     </Stack>
   )

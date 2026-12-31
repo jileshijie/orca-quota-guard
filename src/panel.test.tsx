@@ -12,6 +12,7 @@ const mockSnapshot: QuotaSnapshot = {
   actionMode: 'block',
   includeSession: true,
   includeWeekly: true,
+  pollIntervalSeconds: 60,
   lowestRemainingPercent: 10,
   breachedKeys: ['local|antigravity|acc-1|gemini-5h'],
   entries: [
@@ -40,7 +41,7 @@ describe('Quota Guard panel', () => {
         'quota.getState': () => mockSnapshot
       }
     })
-    const view = await mount(panelModule, { host })
+    const view = await mount(panelModule, { host, locale: 'zh-CN' })
     assert.ok(view.find({ type: 'Heading', text: 'Quota Guard' }))
     assert.ok(view.find({ type: 'Badge', text: '已触发保护' }))
     assert.ok(view.find({ type: 'Badge', text: /剩余\s*10\s*%/ }))
@@ -64,7 +65,7 @@ describe('Quota Guard panel', () => {
         'quota.getState': () => ({ ...mockSnapshot, entries, breachedKeys: [entries[3].key], lowestRemainingPercent: 0 })
       }
     })
-    const view = await mount(panelModule, { host })
+    const view = await mount(panelModule, { host, locale: 'zh-CN' })
     assert.deepEqual(view.findAll({ type: 'Card' }).map(card => card.props.title).slice(1),
       ['Antigravity · Claude / GPT', 'Antigravity · Gemini'])
     assert.equal(view.find({ type: 'Badge', text: /已耗尽.*0/ })?.props.tone, 'danger')
@@ -74,4 +75,28 @@ describe('Quota Guard panel', () => {
     assert.deepEqual(view.errors, [])
     assert.deepEqual(view.refusals, [])
   })
+
+  for (const [locale, stored, refresh, weekly, action] of [
+    ['en-US', 'en', 'Refresh', 'Weekly', 'Action'],
+    ['zh-Hans-CN', 'zh-CN', '刷新', '每周', '触发动作'],
+    ['ja-JP', 'ja', '更新', '週間', '動作'],
+    ['de-DE', 'de', 'Aktualisieren', 'Wöchentlich', 'Aktion'],
+    ['fr-FR', 'en', 'Refresh', 'Weekly', 'Action']
+  ]) {
+    it(`localizes the panel and syncs ${locale}`, async () => {
+      const entry = { ...mockSnapshot.entries[0], windowName: '3p-weekly', resetAtMs: 1799075684000 }
+      const host = mockHost({ requests: { 'quota.getState': () => ({ ...mockSnapshot, entries: [entry] }) } })
+      const view = await mount(panelModule, { host, locale })
+      assert.equal(host.data().storage.uiLocale, stored)
+      assert.ok(view.find({ type: 'Button', text: refresh }))
+      assert.ok(view.find({ type: 'Text', text: weekly }))
+      const date = new Date(entry.resetAtMs).toLocaleString(stored)
+      assert.ok(view.findAll({ type: 'Text' }).some(item => item.text?.includes(date)))
+      await view.toggle({ type: 'Collapsible' })
+      await view.select({ type: 'Select', label: action }, 'notify')
+      assert.equal(host.data().settings.actionMode, 'notify')
+      assert.deepEqual(view.errors, [])
+      assert.deepEqual(view.refusals, [])
+    })
+  }
 })
