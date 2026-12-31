@@ -1,39 +1,64 @@
-# Quota Guard
+# Quota Guard for Orca｜AI モデルの利用枠を監視して自動送信を制御
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-ローカルのモデル使用量データ（`orca-usage-readings.json`）を監視し、残りクォータが設定したしきい値（デフォルト：**残り 10%** / 使用率 90%）以下になったときに、自動的なエージェントの起動とプロンプト送信をブロックする Orca プラグインです。
+**Quota Guard** は Antigravity、Codex、Claude、Copilot の利用枠の残量を Orca のサイドバーに表示します。初期設定では監視対象の残量が **10%以下** になるとデスクトップ通知を送り、対象のエージェントの自動起動とプロンプトの自動送信をブロックします。手入力の送信には影響しません。
 
-Antigravity の Gemini と Claude / GPT の残量を5時間枠と週間枠に分け、使い切った枠を先頭に表示します。
+## Orca に Quota Guard をインストールするには？
 
-## サイドバーで残量を確認する
+Orca 1.4.248 以降が必要です。図のグループ表示を使うには `main` ブランチからインストールしてください。`@main` を省略すると、Orca は最新のバージョンタグを優先します。
 
-Orca の右サイドバーで **Quota Guard** を開き、スライダーで残量のしきい値を設定します。**刷新**（更新）を押すと、ローカルの最新データを読み込みます。
+```sh
+orca plugin install jileshijie/orca-quota-guard@main
+```
 
-右側のラベルは**残量**、バーは**使用率**を示します。図の例では Claude / GPT の5時間枠は80%残っていますが、**週間枠の残量が0%** になったため保護が作動しています。各バーの下でリセット時刻を確認できます。Gemini の週間枠は40%残っています。
+ターミナルで配布元と権限を確認します。承認が必要な場合は表示された承認コマンドを実行し、右サイドバーで **Quota Guard** を開きます。
+
+## Antigravity で Claude、GPT、Gemini の残量を確認するには？
+
+右側のラベルは**残量**、バーは**使用率**を示します。図の例では Claude / GPT の5時間枠は80%残っていますが、週間枠は使い切っています。各バーの下にリセット時刻が表示されます。
+
+| グループ | 5時間枠の残量 | 週間枠の残量 |
+| --- | --- | --- |
+| Claude / GPT | 80% | **0%** |
+| Gemini | 90% | 40% |
 
 ![Claude / GPT の週間枠を使い切り、Gemini の残量を別に表示した画面例](docs/images/quota-guard.png)
 
-## 主な機能
+## 残量通知と自動ブロックの設定
 
-- **自動保護フック**：`agent.launch.before` と `agent.prompt.before` を使用（`onError: "pass"` を指定しているため、プラグインエラーで Orca が停止することはありません）。
-- **最新アカウントの自動選択**：プロバイダーおよびウィンドウごとに、最も新しくサンプリングされた `default` 以外のアカウントを追跡し、古い使い切りアカウントによる誤検知を防ぎます。
-- **サイドバーパネルとステータスバー**：アクティブな使用ウィンドウ、使用率バー、保護の有効／一時停止スイッチ、しきい値スライダー（1%〜50%）、手動更新ボタンを表示します。
-- **設定項目**：**Settings → Plugins → Quota Guard** で変更できます：
-  - `minRemainingPercent`（デフォルト `10`、範囲 `1`〜`50`）
-  - `providerFilter`（`all`、`antigravity`、`codex`、`claude`、`copilot`）
-  - `actionMode`（`block`：ブロック＋通知、`notify`：通知のみ）
-  - `includeSession` / `includeWeekly`（デフォルト `true`）
-  - `pollIntervalSeconds`（デフォルト `60`、範囲 `15`〜`600`）
-- **コマンド**：`Quota Guard: Refresh Usage`、`Quota Guard: Toggle Guard`。
+**Settings → Plugins → Quota Guard**
 
-## インストール
+| 設定名 | 初期値 | 機能 |
+| --- | --- | --- |
+| `minRemainingPercent` | `10` | 残量のしきい値（1～50%） |
+| `providerFilter` | `all` | 監視するプロバイダー (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
+| `actionMode` | `block` | ブロックして通知。`notify` で通知のみ |
+| `includeSession` | `true` | セッション枠または5時間枠を監視 |
+| `includeWeekly` | `true` | 週間枠を監視 |
+| `pollIntervalSeconds` | `60` | ローカルデータの読み取り間隔（15～600秒） |
 
-```sh
-orca plugin install jileshijie/orca-quota-guard
-```
+サイドバーのスライダーでしきい値を調整し、スイッチで保護を一時停止できます。ステータスバーには監視対象のうち最も低い残量が表示されます。
 
-## 権限について
+**コマンド**：`Quota Guard: Refresh Usage`、`Quota Guard: Toggle Guard`。
+
+## よくある質問
+
+### Gemini の残量があるのに Antigravity の自動処理が止まるのはなぜですか？
+
+Claude / GPT と Gemini は別々に表示されます。初期設定では対象プロバイダー単位で判定するため、監視中の枠が一つでもしきい値以下になると、そのプロバイダーの自動処理が止まる場合があります。通知だけにするには `actionMode` を `notify` に設定します。
+
+### Claude と GPT の残量を個別に確認できますか？
+
+図の `3p-5h` と `3p-weekly` は共有枠です。このデータだけでは各モデルの使用量は分かりません。
+
+### 更新しても残量が変わらないのはなぜですか？
+
+**刷新**（更新）は Orca のローカルファイル `orca-usage-readings.json` を再読込します。計測値は数分遅れる場合があります。プロバイダーと時間枠ごとに `default` 以外で直近に計測されたアカウントを優先し、該当がない場合のみ `default` を使います。
+
+## フックと権限
+
+`agent.launch.before` と `agent.prompt.before` でキャッシュ済みの値を確認します。`orca terminal send` による自動送信も対象です。フックのエラー時は `onError: "pass"` により処理を続行します。
 
 - **実行プロファイル**：`trusted-worker`（ローカルの `orca-usage-readings.json` を読み取り、保護フックを実行するため別 Node.js プロセスで動作します）。
 - **必要なケイパビリティ**：
@@ -41,10 +66,7 @@ orca plugin install jileshijie/orca-quota-guard
   - `settings:own`：プラグイン設定を読み書きします。
   - `notifications:show`：しきい値到達時にデスクトップ通知を表示します。
 
-## 制限事項
-
-- Orca のフックは人間が手動で入力・送信したプロンプトは遮断せず、自動的な起動・プロンプト送信（orchestration のディスパッチや `orca terminal send` など）のみを対象とします。
-- `orca-usage-readings.json` は Orca によって定期的にサンプリングされるため、数分程度の遅延が生じる場合があります。
+[設定一覧](orca-plugin.json) · [残量の判定](src/quota.ts) · [ワーカーのフック](src/worker.ts)
 
 ## 開発・テスト
 

@@ -1,39 +1,64 @@
-# Quota Guard
+# Quota Guard for Orca – AI quota monitoring and automatic prompt blocking
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-An Orca plugin that monitors local model usage readings (`orca-usage-readings.json`) and blocks automated agent launches and prompts when remaining quota drops to or below a configurable threshold (default: **10% remaining** / 90% used).
+**Quota Guard** shows remaining Antigravity, Codex, Claude and Copilot quotas in Orca’s sidebar. By default, when a monitored balance reaches **10% or less**, the plugin sends a desktop alert and blocks matching automated agent launches and prompts. Manually typed prompts still go through.
 
-Antigravity shows separate Gemini and Claude / GPT quota groups with 5-hour and weekly balances. Exhausted windows appear first.
+## How to install Quota Guard in Orca
 
-## Reading the sidebar
+Use Orca 1.4.248 or later. Install from `main` for the grouped Antigravity panel shown below. Without `@main`, Orca prefers the latest version tag.
 
-Open **Quota Guard** in Orca’s right sidebar. Set the remaining quota threshold with the slider and click **刷新** (Refresh) to read the latest local data.
+```sh
+orca plugin install jileshijie/orca-quota-guard@main
+```
 
-The badges show **remaining quota** and the bars show **usage**. In this example, Claude / GPT has 80% left in its 5-hour window but **0% left for the week**, triggering protection. Check the reset time below each bar. Gemini still has 40% of its weekly quota.
+Review the source and permissions in the terminal. If approval is required, run the approval command Orca prints. Open **Quota Guard** in the right sidebar.
+
+## How to check Claude, GPT and Gemini quotas in Antigravity
+
+Badges show **remaining quota** and bars show **usage**. In this example, Claude / GPT has 80% left in the 5-hour window but has exhausted its weekly quota. Check the reset time under each bar before retrying.
+
+| Quota group | 5-hour balance | Weekly balance |
+| --- | --- | --- |
+| Claude / GPT | 80% | **0%** |
+| Gemini | 90% | 40% |
 
 ![Quota Guard demo with an exhausted Claude / GPT weekly quota and separate Gemini balances](docs/images/quota-guard.png)
 
-## Features
+## How to configure quota alerts and blocking
 
-- **Automatic Guard Hooks**: Uses `agent.launch.before` and `agent.prompt.before` (with `onError: "pass"` so plugin errors never stall Orca).
-- **Latest-Account Selection**: Per provider and window, tracks the most recently sampled non-`default` account so stale, drained accounts do not trigger false positives.
-- **Sidebar Panel & Status Bar**: Shows active usage windows, usage bars, enable/pause toggle, threshold slider (1%–50%), and manual refresh.
-- **Configurable Settings**: Under **Settings → Plugins → Quota Guard**:
-  - `minRemainingPercent` (default `10`, range `1`–`50`)
-  - `providerFilter` (`all`, `antigravity`, `codex`, `claude`, `copilot`)
-  - `actionMode` (`block` or `notify`)
-  - `includeSession` / `includeWeekly` (`true` by default)
-  - `pollIntervalSeconds` (default `60`, range `15`–`600`)
-- **Commands**: `Quota Guard: Refresh Usage`, `Quota Guard: Toggle Guard`.
+**Settings → Plugins → Quota Guard**
 
-## Install
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `minRemainingPercent` | `10` | Trigger at or below this remaining percentage (1%–50%) |
+| `providerFilter` | `all` | Providers to monitor (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
+| `actionMode` | `block` | Block and alert, or use `notify` for alerts only |
+| `includeSession` | `true` | Check session or 5-hour windows |
+| `includeWeekly` | `true` | Check weekly windows |
+| `pollIntervalSeconds` | `60` | Seconds between local reads (15–600) |
 
-```sh
-orca plugin install jileshijie/orca-quota-guard
-```
+Use the sidebar slider to adjust the threshold or the switch to pause protection. The status bar shows the lowest monitored balance.
 
-## Permissions
+**Commands**: `Quota Guard: Refresh Usage`, `Quota Guard: Toggle Guard`.
+
+## Frequently asked questions
+
+### Why was my Antigravity task blocked when Gemini still had quota?
+
+The panel separates Claude / GPT and Gemini. By default, the guard checks the target provider. Any monitored window at or below the threshold can block automation for that provider. Set `actionMode` to `notify` to keep receiving alerts without blocking.
+
+### Can I see separate Claude and GPT balances?
+
+The example uses shared `3p-5h` and `3p-weekly` windows. Those readings cannot identify usage by individual model.
+
+### Why does refreshing show the same quota?
+
+**刷新** (Refresh) rereads Orca’s local `orca-usage-readings.json`. Samples may lag by a few minutes. For each provider and window, the plugin selects the latest non-`default` account and falls back to `default` only when necessary.
+
+## Hooks and permissions
+
+The plugin checks cached readings in `agent.launch.before` and `agent.prompt.before`, including automated prompts from `orca terminal send`. Hook errors pass through under `onError: "pass"`.
 
 - **Execution profile**: `trusted-worker` (runs in a separate Node.js process to read local `orca-usage-readings.json` and execute guard hooks).
 - **Capabilities**:
@@ -41,10 +66,7 @@ orca plugin install jileshijie/orca-quota-guard
   - `settings:own`: Read and update plugin settings.
   - `notifications:show`: Send desktop alerts when quota crosses the threshold.
 
-## Limitations
-
-- Orca hooks never intercept prompts typed manually by a human; only automated launches and prompts (such as orchestration dispatches and `orca terminal send`) are hooked.
-- `orca-usage-readings.json` is sampled periodically by Orca, so readings may lag by a few minutes.
+[Settings reference](orca-plugin.json) · [Quota logic](src/quota.ts) · [Worker hooks](src/worker.ts)
 
 ## Development
 

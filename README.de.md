@@ -1,39 +1,64 @@
-# Quota Guard
+# Quota Guard für Orca – KI-Kontingente überwachen und automatische Anfragen blockieren
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-Ein Orca-Plugin, das lokale Modell-Nutzungsdaten (`orca-usage-readings.json`) überwacht und automatisierte Agent-Starts sowie Prompts blockiert, sobald das verbleibende Kontingent auf oder unter einen konfigurierbaren Schwellenwert fällt (Standard: **10 % verbleibend** / 90 % verbraucht).
+**Quota Guard** zeigt die verbleibenden Kontingente für Antigravity, Codex, Claude und Copilot in der Orca-Seitenleiste. Bei **10 % Restkontingent oder weniger** sendet das Plugin standardmäßig eine Desktop-Benachrichtigung und blockiert betroffene automatische Agentenstarts und Prompts. Manuelle Eingaben bleiben möglich.
 
-Antigravity zeigt für Gemini und Claude / GPT getrennte 5-Stunden- und Wochenkontingente. Aufgebrauchte Kontingente stehen oben.
+## Quota Guard in Orca installieren
 
-## Kontingente in der Seitenleiste ablesen
+Voraussetzung ist Orca ab Version 1.4.248. Installiere für die abgebildete Gruppenansicht den Branch `main`. Ohne `@main` bevorzugt Orca das neueste Versions-Tag.
 
-Öffne **Quota Guard** in der rechten Seitenleiste von Orca. Stelle den Schwellenwert mit dem Schieberegler ein und klicke auf **刷新** (Aktualisieren), um die neuesten lokalen Daten zu laden.
+```sh
+orca plugin install jileshijie/orca-quota-guard@main
+```
 
-Die Prozentangaben rechts zeigen das **Restkontingent**, die Balken den **Verbrauch**. Im Beispiel sind für Claude / GPT im 5-Stunden-Fenster noch 80 % verfügbar. Das **Wochenkontingent ist aufgebraucht**, weshalb der Schutz greift. Unter jedem Balken steht der Zeitpunkt der nächsten Rücksetzung. Gemini hat noch 40 % des Wochenkontingents.
+Prüfe Quelle und Berechtigungen im Terminal. Wenn Orca eine Freigabe verlangt, führe den angezeigten Freigabebefehl aus. Öffne **Quota Guard** in der rechten Seitenleiste.
+
+## Wie prüfe ich die Kontingente für Claude, GPT und Gemini in Antigravity?
+
+Die Angaben rechts zeigen das **Restkontingent**, die Balken den **Verbrauch**. Im Beispiel sind für Claude / GPT im 5-Stunden-Fenster noch 80 % verfügbar, das Wochenkontingent ist bereits aufgebraucht. Unter jedem Balken steht, wann das Kontingent zurückgesetzt wird.
+
+| Gruppe | Verbleibend im 5-Stunden-Fenster | Verbleibend pro Woche |
+| --- | --- | --- |
+| Claude / GPT | 80% | **0%** |
+| Gemini | 90% | 40% |
 
 ![Beispiel mit aufgebrauchtem Wochenkontingent für Claude / GPT und separaten Gemini-Werten](docs/images/quota-guard.png)
 
-## Funktionen
+## Warnungen und Sperren konfigurieren
 
-- **Automatische Schutz-Hooks**: Nutzt `agent.launch.before` und `agent.prompt.before` (mit `onError: "pass"`, damit Plugin-Fehler Orca niemals blockieren).
-- **Auswahl des aktuellsten Kontos**: Verfolgt pro Anbieter und Zeitfenster das zuletzt erfasste Konto (nicht `default`), damit alte, erschöpfte Konten keine Fehlalarme auslösen.
-- **Seitenleisten-Panel & Statusleiste**: Zeigt aktive Zeitfenster, Verbrauchsbalken, Ein-/Aus-Schalter, Schwellenwert-Schieberegler (1 %–50 %) und manuelle Aktualisierung.
-- **Konfigurierbare Einstellungen**: Unter **Settings → Plugins → Quota Guard**:
-  - `minRemainingPercent` (Standard `10`, Bereich `1`–`50`)
-  - `providerFilter` (`all`, `antigravity`, `codex`, `claude`, `copilot`)
-  - `actionMode` (`block` blockieren & benachrichtigen oder `notify` nur benachrichtigen)
-  - `includeSession` / `includeWeekly` (Standard `true`)
-  - `pollIntervalSeconds` (Standard `60`, Bereich `15`–`600`)
-- **Befehle**: `Quota Guard: Refresh Usage`, `Quota Guard: Toggle Guard`.
+**Settings → Plugins → Quota Guard**
 
-## Installation
+| Einstellung | Standard | Funktion |
+| --- | --- | --- |
+| `minRemainingPercent` | `10` | Schwellenwert für das Restkontingent (1–50 %) |
+| `providerFilter` | `all` | Überwachte Anbieter (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
+| `actionMode` | `block` | Blockieren und benachrichtigen, mit `notify` nur benachrichtigen |
+| `includeSession` | `true` | Sitzung oder 5-Stunden-Fenster prüfen |
+| `includeWeekly` | `true` | Wochenkontingent prüfen |
+| `pollIntervalSeconds` | `60` | Sekunden zwischen lokalen Abfragen (15–600) |
 
-```sh
-orca plugin install jileshijie/orca-quota-guard
-```
+In der Seitenleiste kannst du den Schwellenwert einstellen oder den Schutz pausieren. Die Statusleiste zeigt das niedrigste überwachte Restkontingent.
 
-## Berechtigungen
+**Befehle**: `Quota Guard: Refresh Usage`, `Quota Guard: Toggle Guard`.
+
+## Häufige Fragen
+
+### Warum blockiert Quota Guard Antigravity trotz verfügbarem Gemini-Kontingent?
+
+Die Anzeige trennt Claude / GPT und Gemini. Die Prüfung gilt standardmäßig für den Zielanbieter. Erreicht oder unterschreitet ein überwachtes Fenster den Schwellenwert, kann das alle automatischen Anfragen an diesen Anbieter blockieren. Für reine Warnungen setze `actionMode` auf `notify`.
+
+### Gibt es getrennte Werte für Claude und GPT?
+
+Die gemeinsamen Zeitfenster `3p-5h` und `3p-weekly` im Beispiel liefern keine Verbrauchswerte für einzelne Modelle.
+
+### Warum ändert sich der Wert beim Aktualisieren nicht?
+
+**刷新** (Aktualisieren) liest die lokale Datei `orca-usage-readings.json` erneut. Orcas Messwerte können einige Minuten zurückliegen. Pro Anbieter und Zeitfenster zählt das zuletzt erfasste Konto außer `default`. Nur wenn kein anderes Konto vorliegt, gilt `default`.
+
+## Hooks und Berechtigungen
+
+Das Plugin prüft zwischengespeicherte Werte in `agent.launch.before` und `agent.prompt.before`, auch bei automatischen Prompts über `orca terminal send`. Bei Hook-Fehlern lässt `onError: "pass"` die Anfrage durch.
 
 - **Ausführungsprofil**: `trusted-worker` (läuft in einem separaten Node.js-Prozess, um die lokale Datei `orca-usage-readings.json` zu lesen und Schutz-Hooks auszuführen).
 - **Fähigkeiten**:
@@ -41,10 +66,7 @@ orca plugin install jileshijie/orca-quota-guard
   - `settings:own`: Liest und aktualisiert die Plugin-Einstellungen.
   - `notifications:show`: Sendet Desktop-Benachrichtigungen beim Erreichen des Schwellenwerts.
 
-## Einschränkungen
-
-- Orca-Hooks fangen niemals manuell von Menschen eingegebene Prompts ab, sondern nur automatisierte Starts und Prompts (z. B. Orchestrierungs-Dispatches und `orca terminal send`).
-- `orca-usage-readings.json` wird von Orca periodisch aktualisiert; die Messwerte können einige Minuten verzögert sein.
+[Einstellungen](orca-plugin.json) · [Kontingentprüfung](src/quota.ts) · [Worker-Hooks](src/worker.ts)
 
 ## Entwicklung
 

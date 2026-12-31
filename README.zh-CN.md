@@ -1,39 +1,64 @@
-# Quota Guard
+# Quota Guard｜Orca AI 模型额度监控与自动拦截插件
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-一个 Orca 插件：定时读取本机模型用量文件（`orca-usage-readings.json`），当剩余额度低于或等于设定阈值（默认 **10%**，即已用 ≥ 90%）时，自动拦截新启动的 Agent 和自动提交的 Prompt，并发送桌面通知。
+**Quota Guard** 在 Orca 侧边栏显示 Antigravity、Codex、Claude 和 Copilot 的剩余额度。默认情况下，受监控的额度降至 **10% 或更低**时，插件会发送桌面通知，并拦截匹配的 Agent 自动启动和自动提交的提示词。手动输入不受影响。
 
-Antigravity 按 Gemini 和 Claude / GPT 额度组分别显示 5 小时和每周余额，已耗尽的窗口排在最前。
+## 如何在 Orca 安装 Quota Guard？
 
-## 如何查看额度
+需要 Orca 1.4.248 或更高版本。要使用截图中的 Antigravity 分组面板，请安装 `main` 分支。省略 `@main` 时，Orca 会优先选择最新版本标签。
 
-在 Orca 右侧栏打开 **Quota Guard**，拖动滑块设置剩余额度阈值，点击**刷新**读取最新的本地数据。
+```sh
+orca plugin install jileshijie/orca-quota-guard@main
+```
 
-右侧标签显示**剩余比例**，进度条显示**已用比例**。下图中，Claude / GPT 的 5 小时额度还剩 80%，但**周额度已耗尽**，因此触发了保护。每条进度条下方都有对应的重置时间。Gemini 的周额度仍剩 40%。
+核对终端列出的来源和权限。若提示需要授权，按终端给出的命令确认，再从右侧栏打开 **Quota Guard**。
+
+## 如何查看 Antigravity 的 Claude、GPT 和 Gemini 剩余额度？
+
+右侧标签显示**剩余比例**，进度条显示**已用比例**。下方是示例账号的读数。Claude / GPT 的 5 小时额度还剩 80%，但周额度已耗尽。查看每个窗口下方的重置时间，判断何时再试。
+
+| 额度组 | 5 小时剩余 | 本周剩余 |
+| --- | --- | --- |
+| Claude / GPT | 80% | **0%** |
+| Gemini | 90% | 40% |
 
 ![示例面板中 Claude / GPT 周额度已耗尽，Gemini 额度单独显示](docs/images/quota-guard.png)
 
-## 功能特性
+## 如何设置额度提醒和自动拦截？
 
-- **自动保护钩子（Hooks）**：通过 `agent.launch.before` 和 `agent.prompt.before` 实现拦截（配置 `onError: "pass"`，插件异常时不会卡死 Orca）。
-- **按最新采样账号判定**：每个提供商 + 窗口自动选取最新采样的非 `default` 账号，避免已停用且耗尽的历史账号误触发。
-- **侧边栏面板与状态栏**：展示当前活跃窗口、已用比例进度条、保护总开关、阈值滑块（1%–50%）及手动刷新按钮。
-- **可配置设置项**：可在 **Settings → Plugins → Quota Guard** 中调整：
-  - `minRemainingPercent`：剩余额度阈值（默认 `10`，范围 `1`–`50`）
-  - `providerFilter`：监控范围（`all`、`antigravity`、`codex`、`claude`、`copilot`）
-  - `actionMode`：触发动作（`block` 拦截并通知 / `notify` 仅通知）
-  - `includeSession` / `includeWeekly`：是否监控 5 小时 / 周额度窗口（默认均为 `true`）
-  - `pollIntervalSeconds`：轮询间隔秒数（默认 `60`，范围 `15`–`600`）
-- **快捷命令**：`Quota Guard: Refresh Usage`（手动刷新）、`Quota Guard: Toggle Guard`（开关保护）。
+**Settings → Plugins → Quota Guard**
 
-## 安装
+| 设置项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `minRemainingPercent` | `10` | 剩余比例触发阈值（1%–50%） |
+| `providerFilter` | `all` | 监控范围 (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
+| `actionMode` | `block` | 拦截并通知，改为 `notify` 可只提醒 |
+| `includeSession` | `true` | 检查会话或 5 小时额度 |
+| `includeWeekly` | `true` | 检查周额度 |
+| `pollIntervalSeconds` | `60` | 读取本地数据的间隔（15–600 秒） |
 
-```sh
-orca plugin install jileshijie/orca-quota-guard
-```
+在侧边栏拖动滑块可调整阈值，也可以暂停保护。状态栏显示受监控窗口中的最低剩余比例。
 
-## 权限说明
+**快捷命令**：`Quota Guard: Refresh Usage`（手动刷新）、`Quota Guard: Toggle Guard`（开关保护）。
+
+## 常见问题
+
+### 为什么 Gemini 还有余额，Antigravity 自动任务却被拦截？
+
+Claude / GPT 和 Gemini 分组展示。默认设置下，插件按目标提供商检查额度。任一受监控窗口达到阈值，都可能拦截该提供商的自动任务。若只想收到提醒，把 `actionMode` 设为 `notify`。
+
+### 能分别查看 Claude 和 GPT 的余额吗？
+
+示例中的 `3p-5h` 和 `3p-weekly` 是共享额度窗口。仅凭这两条读数无法拆出单个模型的用量。
+
+### 为什么刷新后额度没有变化？
+
+点击「刷新」会重新读取 Orca 的本地文件 `orca-usage-readings.json`。Orca 的采样可能延迟几分钟。若有多个账号，每个提供商的每个窗口优先使用最新采样的非 `default` 账号，没有时才使用 `default`。
+
+## 拦截机制与权限
+
+插件根据缓存读数处理 `agent.launch.before` 和 `agent.prompt.before`，包括通过 `orca terminal send` 自动提交的提示词。钩子出错时按 `onError: "pass"` 放行。
 
 - **运行级别**：`trusted-worker`（在独立 Node.js 进程中运行，用于读取本机 `orca-usage-readings.json` 并执行保护钩子）。
 - **申请的能力**：
@@ -41,10 +66,7 @@ orca plugin install jileshijie/orca-quota-guard
   - `settings:own`：读写插件自有设置。
   - `notifications:show`：在达到阈值时发送桌面通知。
 
-## 注意事项
-
-- Orca 的 Hook 机制不会拦截人工手动输入发送的消息，只会拦截自动启动和自动提交的 Prompt（如 orchestration 派发、`orca terminal send`）。
-- `orca-usage-readings.json` 由 Orca 周期性采样写入，读数可能存在几分钟延迟。
+[配置定义](orca-plugin.json) · [额度判断](src/quota.ts) · [后台钩子](src/worker.ts)
 
 ## 开发与测试
 
