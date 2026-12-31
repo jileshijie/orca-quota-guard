@@ -1,4 +1,4 @@
-import { launchModel, limits, readRules, rulesKey } from './modelRules'
+import { launchModel, readRules, rulesKey } from './modelRules'
 import { localeKey, messages, type Messages } from './i18n'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -31,12 +31,6 @@ function defaultReadingsPath(): string {
 
 async function readSettings(orca: OrcaWorkerApi): Promise<GuardSettings> {
   const [all, rawRules] = await Promise.all([orca.settings.get(), orca.storage.get(rulesKey)])
-  const minRaw = all.minRemainingPercent
-  const minRemainingPercent =
-    typeof minRaw === 'number' && Number.isFinite(minRaw)
-      ? Math.max(1, Math.min(50, Math.round(minRaw)))
-      : DEFAULT_SETTINGS.minRemainingPercent
-
   const providerRaw = String(all.providerFilter ?? DEFAULT_SETTINGS.providerFilter)
   const providerFilter: ProviderFilter =
     providerRaw === 'antigravity' ||
@@ -57,7 +51,6 @@ async function readSettings(orca: OrcaWorkerApi): Promise<GuardSettings> {
 
   return {
     modelThresholds: readRules(rawRules),
-    minRemainingPercent,
     providerFilter,
     actionMode,
     includeSession: typeof all.includeSession === 'boolean' ? all.includeSession : DEFAULT_SETTINGS.includeSession,
@@ -90,7 +83,7 @@ async function updateStatusBar(orca: OrcaWorkerApi, snapshot: QuotaSnapshot, t: 
     if (!orca.host.has('statusBar.update')) return
     let text = t.quota + " --"
     let tone: 'neutral' | 'success' | 'warning' | 'danger' = 'neutral'
-    let tooltip = `Quota Guard · ${t.global} ${snapshot.minRemainingPercent}%`
+    let tooltip = t.displayOnly
 
     if (!snapshot.enabled) {
       text = t.quota + ' · ' + t.paused
@@ -103,12 +96,13 @@ async function updateStatusBar(orca: OrcaWorkerApi, snapshot: QuotaSnapshot, t: 
     } else if (snapshot.status === 'triggered' && snapshot.lowestRemainingPercent !== null) {
       text = `${t.quota} ${snapshot.lowestRemainingPercent}%!`
       tone = 'danger'
-      tooltip = snapshot.entries.filter(entry => entry.isBreached)
-        .map(entry => buildDenyReason(entry, limits(entry, snapshot).high, t)).join('\n')
+      tooltip = snapshot.entries.flatMap(entry =>
+        entry.isBreached && entry.limits ? [buildDenyReason(entry, entry.limits.high, t)] : []
+      ).join('\n')
     } else if (snapshot.lowestRemainingPercent !== null) {
       text = `${t.quota} ${snapshot.lowestRemainingPercent}%`
-      tone = snapshot.entries.some(e => e.isLatestForWindow && e.remainingPercent === snapshot.lowestRemainingPercent && e.remainingPercent <= limits(e, snapshot).high + 10) ? 'warning' : 'success'
-      tooltip = `${t.ok} · ${t.lowest} ${snapshot.lowestRemainingPercent}% · ${t.global} ${snapshot.minRemainingPercent}%`
+      tone = snapshot.entries.some(e => e.limits && e.remainingPercent === snapshot.lowestRemainingPercent && e.remainingPercent <= e.limits.high + 10) ? 'warning' : 'success'
+      tooltip = `${t.ok} · ${t.lowest} ${snapshot.lowestRemainingPercent}%`
     }
 
     await orca.host.call('statusBar.update', {
@@ -182,7 +176,8 @@ export function startGuard(orca: OrcaWorkerApi, readingsPath: string): void {
       const notified = await getNotifiedKeys(orca)
       const active: string[] = []
       for (const entry of next.entries.filter(e => e.isBreached)) {
-        const threshold = limits(entry, next).high
+        if (!entry.limits) continue
+        const threshold = entry.limits.high
         const key = `${entry.key}:${threshold}:${entry.usedPercent === 100 ? '100' : 'low'}`
         active.push(key)
         if (!notified.has(key) || options?.announce) {
@@ -238,11 +233,6 @@ export function startGuard(orca: OrcaWorkerApi, readingsPath: string): void {
     await orca.storage.set(STORAGE_ENABLED, enabled)
     return refresh({ announce: false })
   })
-  orca.panels.handle('quota.setThreshold', async ({ minRemainingPercent }) => {
-    const clamped = Math.max(1, Math.min(50, Math.round(minRemainingPercent)))
-    await orca.settings.set('minRemainingPercent', clamped)
-    return refresh({ announce: false })
-  })
   orca.panels.handle('quota.resetAlerts', async () => {
     await orca.storage.set(STORAGE_NOTIFIED, [])
     return { ok: true }
@@ -251,7 +241,8 @@ export function startGuard(orca: OrcaWorkerApi, readingsPath: string): void {
   orca.commands.register('quota-guard.refresh', async () => {
     const snapshot = await refresh({ announce: false })
     if (snapshot.error) return `Quota Guard · ${t.failed} · ${snapshot.error}`
-    return `Quota Guard · ${t[snapshot.status]} · ${t.lowest} ${snapshot.lowestRemainingPercent ?? '--'}% · ${t.global} ${snapshot.minRemainingPercent}%`
+    if (snapshot.enabled && snapshot.lowestRemainingPercent === null) return 'Quota Guard · ' + t.displayOnly
+    return `Quota Guard · ${t[snapshot.status]} · ${t.lowest} ${snapshot.lowestRemainingPercent ?? '--'}%`
   })
 
   orca.commands.register('quota-guard.toggle', async () => {

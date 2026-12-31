@@ -13,12 +13,12 @@ export interface UsageEntry {
   sampledAtMs: number
   resetAtMs: number | null
   isLatestForWindow: boolean
+  limits?: { low: number; high: number; complete: boolean }
   isBreached: boolean
 }
 
 export interface GuardSettings {
   modelThresholds: Record<string, number>
-  minRemainingPercent: number
   providerFilter: ProviderFilter
   actionMode: ActionMode
   includeSession: boolean
@@ -42,7 +42,6 @@ declare module 'orca' {
     'quota.getState': { output: QuotaSnapshot }
     'quota.refresh': { output: QuotaSnapshot }
     'quota.setEnabled': { input: { enabled: boolean }; output: QuotaSnapshot }
-    'quota.setThreshold': { input: { minRemainingPercent: number }; output: QuotaSnapshot }
     'quota.resetAlerts': { output: { ok: boolean } }
   }
   interface PluginPanelEvents {

@@ -14,7 +14,6 @@ export interface RawReadingsFile {
 
 export const DEFAULT_SETTINGS: GuardSettings = {
   modelThresholds: {},
-  minRemainingPercent: 10,
   providerFilter: 'all',
   actionMode: 'block',
   includeSession: true,
@@ -119,11 +118,13 @@ export function parseReadings(
       entry.isLatestForWindow &&
       isWindowIncluded(entry.windowName, entry.windowMinutes, settings) &&
       isProviderWatched(entry.provider, settings)
-    if (watched) {
+    const applicable = watched && limits(entry, settings)
+    if (applicable) {
+      entry.limits = applicable
       if (lowestRemainingPercent === null || entry.remainingPercent < lowestRemainingPercent) {
         lowestRemainingPercent = entry.remainingPercent
       }
-      if (entry.remainingPercent <= limits(entry, settings).high) {
+      if (entry.remainingPercent <= entry.limits.high) {
         entry.isBreached = true
         breachedKeys.push(entry.key)
       }
@@ -160,27 +161,28 @@ export function decideGuard(snapshot: QuotaSnapshot, targetAgent?: string | null
     isWindowIncluded(entry.windowName, entry.windowMinutes, snapshot) &&
     isProviderWatched(entry.provider, snapshot, targetAgent ?? undefined))
   const warning = candidates.find(e => e.isBreached)
-  if (!warning) return
-  const uncertain = { entry: warning, threshold: limits(warning, snapshot).high, deny: false }
+  if (!warning?.limits) return
+  const uncertain = { entry: warning, threshold: warning.limits.high, deny: false }
   if (!targetAgent) return uncertain
   if (warning.provider !== 'antigravity') {
-    return { entry: warning, threshold: limits(warning, snapshot).high, deny: true }
+    return { entry: warning, threshold: warning.limits.high, deny: true }
   }
 
   const kind = model && family(model)
   if (model && kind) {
     const threshold = limit(snapshot, model)
+    if (threshold === undefined) return
     const entry = candidates.find(e => pool(e) === (kind === 'gemini' ? 'gemini' : '3p') &&
       e.remainingPercent <= threshold)
     return entry && { entry, threshold, deny: true }
   }
 
   // No model on prompt events. A missing pool or mismatched accounts cannot prove a full block.
-  const reached = candidates.filter(e => pool(e) && e.remainingPercent <= limits(e, snapshot).low)
+  const reached = candidates.filter(e => pool(e) && e.limits?.complete && e.remainingPercent <= e.limits.low)
   const entry = reached.find(e => pool(e) === 'gemini' &&
     reached.some(other => pool(other) === '3p' && other.account === e.account))
-  if (!entry || candidates.some(e => !pool(e))) return uncertain
-  return { entry, threshold: limits(entry, snapshot).low, deny: true }
+  if (!entry?.limits || candidates.some(e => !pool(e))) return uncertain
+  return { entry, threshold: entry.limits.low, deny: true }
 }
 
 export function formatShortAccount(account: string): string {
@@ -189,8 +191,8 @@ export function formatShortAccount(account: string): string {
   return account.slice(0, 8)
 }
 
-export function buildDenyReason(entry: UsageEntry, minRemainingPercent: number, t = messages('en')): string {
+export function buildDenyReason(entry: UsageEntry, threshold: number, t = messages('en')): string {
   const { group, period } = quotaLabel(entry, t)
   const account = entry.account === 'default' ? t.defaultAccount : formatShortAccount(entry.account)
-  return `${group} (${account} · ${period}) · ${t.remaining} ${entry.remainingPercent}% · ${t.threshold} ${minRemainingPercent}%`
+  return `${group} (${account} · ${period}) · ${t.remaining} ${entry.remainingPercent}% · ${t.threshold} ${threshold}%`
 }

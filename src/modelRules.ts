@@ -62,23 +62,30 @@ export function pool(entry: UsageEntry) {
   return /^(gemini|3p)-(5h|weekly)$/.exec(entry.windowName)?.[1]
 }
 
-export function limit(settings: GuardSettings, id: string) {
+export function limit(settings: GuardSettings, id: string): number | undefined {
   const rules = settings.modelThresholds
-  return rules[id] ?? rules[family(id) ?? ''] ?? settings.minRemainingPercent
+  return rules[id] ?? rules[family(id) ?? '']
 }
 
-// The first applicable threshold triggers an alert. Only the last one proves all choices are blocked.
-export function limits(entry: UsageEntry, settings: GuardSettings) {
+// A single rule can warn on a pool. Denying an unknown model requires full coverage.
+export function limits(entry: UsageEntry, settings: GuardSettings): UsageEntry['limits'] {
   const group = pool(entry)
   if (!group) {
     const id = entry.provider === 'claude' ? 'anthropic' : entry.provider
-    const value = Object.hasOwn(targets, id) ? limit(settings, id) : settings.minRemainingPercent
-    return { low: value, high: value }
+    if (!['codex', 'anthropic', 'copilot'].includes(id)) return
+    const value = limit(settings, id)
+    if (value !== undefined) return { low: value, high: value, complete: true }
+    return
   }
   const ids = group === 'gemini' ? ['gemini'] : ['claude', 'gpt']
-  const values = ids.map(id => limit(settings, id))
+  const values: number[] = []
   for (const [id, value] of Object.entries(settings.modelThresholds)) {
     if (ids.includes(family(id) ?? '')) values.push(value)
   }
-  return { low: Math.min(...values), high: Math.max(...values) }
+  if (!values.length) return
+  return {
+    low: Math.min(...values),
+    high: Math.max(...values),
+    complete: ids.every(id => Object.hasOwn(settings.modelThresholds, id))
+  }
 }

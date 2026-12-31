@@ -1,4 +1,4 @@
-import { family, limits, rulesKey, targets } from './modelRules'
+import { family, rulesKey, targets } from './modelRules'
 import { language, localeKey, messages, quotaLabel as describeQuota } from './i18n'
 import {
   atom, env, settings, storage, Collapsible, Select,
@@ -37,6 +37,7 @@ function statusBadge(snapshot: QuotaSnapshot): { label: string; tone: 'success' 
   if (!snapshot.enabled || snapshot.status === 'paused') return { label: t.paused, tone: 'neutral' }
   if (snapshot.status === 'error') return { label: t.error, tone: 'warning' }
   if (snapshot.status === 'triggered') return { label: t.triggered, tone: 'danger' }
+  if (snapshot.lowestRemainingPercent === null) return { label: t.displayOnly, tone: 'neutral' }
   return { label: t.ok, tone: 'success' }
 }
 
@@ -58,11 +59,6 @@ async function toggleEnabled(enabled: boolean): Promise<void> {
   } finally {
     set(busyAtom, false)
   }
-}
-
-async function updateThreshold(value: number): Promise<void> {
-  const next = await plugin.request('quota.setThreshold', { minRemainingPercent: value })
-  set(snapshotAtom, next)
 }
 
 function quotaLabel(entry: UsageEntry) {
@@ -91,7 +87,8 @@ function ModelRules({ snapshot }: { snapshot: QuotaSnapshot }) {
   const id = selected === 'exact' ? read(customId).trim().toLowerCase() : selected
   const valid = selected !== 'exact' || (!!family(id) && id.includes('-'))
   const rules = snapshot.modelThresholds
-  const percent = read(draftLimit) ?? (valid ? rules[id] ?? rules[family(id) ?? ''] : undefined) ?? snapshot.minRemainingPercent
+  // Initial slider position only. Protection starts on explicit save.
+  const percent = read(draftLimit) ?? (valid ? rules[id] ?? rules[family(id) ?? ''] : undefined) ?? 10
   const busy = read(savingRule)
   async function change(key: string, value?: number) {
     set(savingRule, true)
@@ -171,14 +168,15 @@ function groupEntries(entries: UsageEntry[]) {
   return [...groups.values()]
 }
 
-function RuleSummary({ entry, snapshot }: { entry: UsageEntry; snapshot: QuotaSnapshot }) {
+function RuleSummary({ entry }: { entry: UsageEntry }) {
   const t = messages(env.locale)
-  const { low, high } = limits(entry, snapshot)
-  if (low === high && high === snapshot.minRemainingPercent) return null
+  if (!entry.isLatestForWindow) return null
+  if (!entry.limits) return <Text muted size="xs">{t.displayOnly}</Text>
+  const { low, high } = entry.limits
   return <Text muted size="xs">{t.threshold} {low === high ? high : `${low}–${high}`}%</Text>
 }
 
-function QuotaCards({ entries, snapshot }: { entries: UsageEntry[]; snapshot: QuotaSnapshot }) {
+function QuotaCards({ entries }: { entries: UsageEntry[] }) {
   const t = messages(env.locale)
   return (
     <>
@@ -186,9 +184,9 @@ function QuotaCards({ entries, snapshot }: { entries: UsageEntry[]; snapshot: Qu
         <Card key={entries[0].key} title={quotaLabel(entries[0]).group}>
           <Stack gap="sm">
             <Text muted size="xs">{t.account} {shortAccount(entries[0].account)}</Text>
-            <RuleSummary entry={entries[0]} snapshot={snapshot} />
+            <RuleSummary entry={entries[0]} />
             {entries.map((entry) => (
-              <EntryRow key={entry.key} entry={entry} threshold={limits(entry, snapshot).high} />
+              <EntryRow key={entry.key} entry={entry} threshold={entry.limits?.high} />
             ))}
           </Stack>
         </Card>
@@ -197,11 +195,11 @@ function QuotaCards({ entries, snapshot }: { entries: UsageEntry[]; snapshot: Qu
   )
 }
 
-function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold: number }) {
+function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold?: number }) {
   const t = messages(env.locale)
   const tone: 'danger' | 'warning' | 'neutral' = entry.remainingPercent === 0 || entry.isBreached
     ? 'danger'
-    : entry.remainingPercent <= threshold + 10
+    : threshold !== undefined && entry.remainingPercent <= threshold + 10
       ? 'warning'
       : 'neutral'
 
@@ -277,15 +275,6 @@ export default function Panel() {
             disabled={busy}
             onChange={(checked) => void toggleEnabled(checked)}
           />
-          <Slider
-            label={`${t.global} · ${t.threshold} ${snapshot.minRemainingPercent}% (${t.used} ≥ ${100 - snapshot.minRemainingPercent}%)`}
-            value={snapshot.minRemainingPercent}
-            min={1}
-            max={50}
-            step={1}
-            showValue
-            onChange={(value) => void updateThreshold(value)}
-          />
           <Row justify="between" align="center">
             <Text muted size="xs">
               {t[snapshot.actionMode]} · {snapshot.providerFilter === 'all' ? t.all : snapshot.providerFilter}
@@ -308,7 +297,7 @@ export default function Panel() {
           <Text weight="semibold" size="xs" muted>
             {t.current}
           </Text>
-          <QuotaCards entries={latestEntries} snapshot={snapshot} />
+          <QuotaCards entries={latestEntries} />
         </Stack>
       )}
 
@@ -319,7 +308,7 @@ export default function Panel() {
             <Text weight="semibold" size="xs" muted>
               {t.history}
             </Text>
-            <QuotaCards entries={otherEntries.slice(0, 6)} snapshot={snapshot} />
+            <QuotaCards entries={otherEntries.slice(0, 6)} />
           </Stack>
         </>
       )}

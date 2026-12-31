@@ -9,7 +9,6 @@ const mockSnapshot: QuotaSnapshot = {
   enabled: true,
   modelThresholds: {},
   status: 'triggered',
-  minRemainingPercent: 10,
   providerFilter: 'all',
   actionMode: 'block',
   includeSession: true,
@@ -103,12 +102,14 @@ describe('Quota Guard panel', () => {
   }
 })
 
-it('saves an exact Antigravity override and resets it without changing the global limit', async () => {
+it('saves an exact Antigravity override and resets it back to display only', async () => {
   const host = mockHost({ requests: {
-    'quota.getState': () => mockSnapshot,
+    'quota.getState': () => ({ ...mockSnapshot, status: 'ok', lowestRemainingPercent: null }),
     'quota.refresh': () => ({ ...mockSnapshot, modelThresholds: readRules(host.data().storage.modelThresholds) })
   } })
   const view = await mount(panelModule, { host, locale: 'en' })
+  assert.equal(view.findAll({ type: 'Slider' }).length, 0)
+  assert.ok(view.find({ type: 'Badge', text: 'Display only' }))
   await view.toggle({ type: 'Collapsible', label: 'Model thresholds' })
   await view.select({ type: 'Select', label: 'Model thresholds' }, 'exact')
   await view.type({ type: 'Input' }, 'gemini-4-neon-high')

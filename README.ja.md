@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-**Quota Guard** は Antigravity、Codex、Claude、Copilot の利用枠の残量を Orca のサイドバーに表示します。初期設定では監視対象の残量が **10%以下** になるとデスクトップ通知を送り、対象のエージェントの自動起動とプロンプトの自動送信をブロックします。手入力の送信には影響しません。
+**Quota Guard** は Antigravity、Codex、Claude、Copilot の利用枠の残量を Orca のサイドバーに表示します。初期状態は表示のみです。保存したルールに一致する場合だけ通知やブロックを行います。手入力には影響しません。
 
 ## Orca に Quota Guard をインストールするには？
 
@@ -29,7 +29,7 @@ orca plugin install jileshijie/orca-quota-guard@main
 
 サイドバーは Orca の言語設定に従います。日本語、簡体字中国語、英語、ドイツ語に対応し、その他の言語では英語を使用します。サイドバーの「その他の設定」から各項目を変更できます。Orca 本体の設定名とコマンド名は英語です。通知とブロック理由はパネルで最後に同期した言語を使い、初回同期前は英語です。言語変更後にパネルを開き直すとすぐに同期できます。
 
-「モデル別のしきい値」で Antigravity の系列（Gemini、Claude、GPT）または個別のプロバイダー（Codex、Claude Code、Copilot）を選び、1～50% に設定して「保存」を押します。「個別モデル」では Antigravity の `--model` の完全な ID（例 `gemini-4-neon-high`）を入力します。個別、系列、既定の順で優先します。「解除」で個別の設定を消せます。
+「モデル別のしきい値」で Antigravity の系列（Gemini、Claude、GPT）または個別のプロバイダー（Codex、Claude Code、Copilot）を選び、1～50% に設定して「保存」を押します。「個別モデル」では Antigravity の `--model` の完全な ID（例 `gemini-4-neon-high`）を入力します。個別の設定を系列より優先します。一致する設定がなければ残量がゼロでも保護は作動しません。「解除」で個別の設定を消せます。
 
 Claude が15%、GPT が3%の設定で共有枠の残量が8%になると警告が出ます。Claude を明示した起動はブロックされ、GPT は起動できます。共有枠の分割やリクエスト単位のトークン制限は行いません。
 
@@ -37,14 +37,13 @@ Claude が15%、GPT が3%の設定で共有枠の残量が8%になると警告�
 
 | 設定名 | 初期値 | 機能 |
 | --- | --- | --- |
-| `minRemainingPercent` | `10` | 残量のしきい値（1～50%） |
 | `providerFilter` | `all` | 監視するプロバイダー (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
 | `actionMode` | `block` | ブロックして通知。`notify` で通知のみ |
 | `includeSession` | `true` | セッション枠または5時間枠を監視 |
 | `includeWeekly` | `true` | 週間枠を監視 |
 | `pollIntervalSeconds` | `60` | ローカルデータの読み取り間隔（15～600秒） |
 
-サイドバーのスライダーでしきい値を調整し、スイッチで保護を一時停止できます。ステータスバーには監視対象のうち最も低い残量が表示されます。
+更新後も保存済みの個別ルールは有効です。旧版の全体設定は適用されません。スイッチで全ルールを一時停止できます。ステータスバーはルールに一致する枠のみを集計します。
 
 **コマンド**：`Quota Guard: Refresh Usage`、`Quota Guard: Toggle Guard`。
 

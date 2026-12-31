@@ -26,7 +26,7 @@ describe('quota guard logic', () => {
           }
         }
       },
-      DEFAULT_SETTINGS,
+      { ...DEFAULT_SETTINGS, modelThresholds: { gemini: 10 } },
       '/tmp/readings.json',
       true,
       now * 1000
@@ -63,7 +63,7 @@ describe('quota guard logic', () => {
           }
         }
       },
-      DEFAULT_SETTINGS,
+      { ...DEFAULT_SETTINGS, modelThresholds: { codex: 10 } },
       '/tmp/readings.json',
       true,
       now * 1000
@@ -76,7 +76,7 @@ describe('quota guard logic', () => {
 
   it('does not block when actionMode is notify', () => {
     const now = 1_798_100_000
-    const settings = { ...DEFAULT_SETTINGS, actionMode: 'notify' as const }
+    const settings = { ...DEFAULT_SETTINGS, modelThresholds: { codex: 10 }, actionMode: 'notify' as const }
     const snapshot = parseReadings(
       {
         version: 1,
@@ -141,6 +141,54 @@ describe('model-aware quota guard', () => {
     const partial = parseReadings(readings(0, 0), { ...settings, includeWeekly: false }, '', true)
     assert.equal(decideGuard(partial, 'agy')?.deny, false)
     assert.deepEqual(readRules({ ...rules, unknown: 5, 'claude-x': 51, copilot: -2, anthropic: '1' }), rules)
+  })
+
+  it('does not extend a rule to a sibling or assume complete coverage', () => {
+    const modelThresholds = { claude: 10, 'gemini-4-neon-high': 5 }
+    const state = parseReadings(readings(0, 0), { ...DEFAULT_SETTINGS, modelThresholds }, '', true)
+    assert.equal(decideGuard(state, 'agy', 'claude-sonnet')?.deny, true)
+    assert.equal(decideGuard(state, 'agy', 'gpt-5'), undefined)
+    assert.equal(decideGuard(state, 'agy', 'gemini-4-neon-high')?.deny, true)
+    assert.equal(decideGuard(state, 'agy', 'gemini-4-carbon-high'), undefined)
+    assert.equal(decideGuard(state, 'agy')?.deny, false)
+    assert.equal(decideGuard(state, 'codex'), undefined)
+    for (const missing of ['gemini', 'claude', 'gpt']) {
+      const partial = Object.fromEntries(Object.entries(rules).filter(([key]) => key !== missing))
+      const result = parseReadings(readings(0, 0), { ...settings, modelThresholds: partial }, '', true)
+      assert.equal(decideGuard(result, 'agy')?.deny, false)
+    }
+  })
+
+  it('ignores legacy global settings even at zero and sends no notifications', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'quota-test-'))
+    const file = join(dir, 'usage.json')
+    const host = mockHost({ settings: { minRemainingPercent: 50 }, storage: { modelThresholds: {} } })
+    await writeFile(file, JSON.stringify(readings(0, 0)))
+    const worker = await mountWorker({ default: api => startGuard(api, file) }, { host })
+    try {
+      const state = await worker.request('quota.refresh')
+      assert.equal(state.entries.length, 3)
+      // The Orca panel bridge rejects undefined object fields.
+      assert.deepEqual(JSON.parse(JSON.stringify(state)), state)
+      assert.equal(state.lowestRemainingPercent, null)
+      assert.equal(state.status, 'ok')
+      assert.deepEqual(state.breachedKeys, [])
+      for (const agent of ['antigravity', 'codex']) {
+        const launch = await worker.hooks.fire('agent.launch.before', {
+          agent, command: 'agy --model claude-opus', workspaceId: null, workspaceKind: null, env: {}
+        })
+        assert.equal(launch.kind, 'continue')
+        const prompt = await worker.hooks.fire('agent.prompt.before', {
+          agent, terminalId: 'term', prompt: 'test', inputKind: 'orchestration'
+        })
+        assert.equal(prompt.kind, 'continue')
+      }
+      assert.deepEqual(host.callsOf('notifications.show'), [])
+      assert.deepEqual(worker.refusals, [])
+    } finally {
+      await worker.deactivate()
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   it('checks real hook payloads without reusing a launch model or reading model flags from prompts', async () => {

@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-**Quota Guard** shows remaining Antigravity, Codex, Claude and Copilot quotas in Orca’s sidebar. By default, when a monitored balance reaches **10% or less**, the plugin sends a desktop alert and blocks matching automated agent launches and prompts. Manually typed prompts still go through.
+**Quota Guard** shows remaining Antigravity, Codex, Claude and Copilot quotas in Orca’s sidebar. By default, usage is display only. Alerts and blocking require a matching saved rule. Manual input is unaffected.
 
 ## How to install Quota Guard in Orca
 
@@ -29,7 +29,7 @@ Badges show **remaining quota** and bars show **usage**. In this example, Claude
 
 The sidebar follows Orca’s language (English, Simplified Chinese, Japanese or German, with English as the fallback). Use **More settings** in the sidebar for localized controls. Orca’s native settings and command titles stay in English. Alerts and blocking messages use the last language synced by the panel, initially English. Reopen the panel after switching languages to sync immediately.
 
-Open **Model thresholds**, choose an Antigravity family (Gemini, Claude or GPT) or a standalone provider (Codex, Claude Code or Copilot), set 1%–50% and select **Save**. For **Exact model**, enter the full Antigravity `--model` ID such as `gemini-4-neon-high`. Exact overrides take precedence over family and global thresholds. **Reset** removes one rule.
+Open **Model thresholds**, choose an Antigravity family (Gemini, Claude or GPT) or a standalone provider (Codex, Claude Code or Copilot), set 1%–50% and select **Save**. For **Exact model**, enter the full Antigravity `--model` ID such as `gemini-4-neon-high`. Exact IDs override family rules. Unmatched models remain unprotected even at zero. **Reset** removes one rule.
 
 With Claude at 15% and GPT at 3%, an 8% shared balance triggers an alert and blocks an explicit Claude launch while allowing GPT. Thresholds use remaining quota. They neither split shared balances nor cap tokens per request.
 
@@ -37,14 +37,13 @@ With Claude at 15% and GPT at 3%, an 8% shared balance triggers an alert and blo
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `minRemainingPercent` | `10` | Trigger at or below this remaining percentage (1%–50%) |
 | `providerFilter` | `all` | Providers to monitor (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
 | `actionMode` | `block` | Block and alert, or use `notify` for alerts only |
 | `includeSession` | `true` | Check session or 5-hour windows |
 | `includeWeekly` | `true` | Check weekly windows |
 | `pollIntervalSeconds` | `60` | Seconds between local reads (15–600) |
 
-Use the sidebar slider to adjust the threshold or the switch to pause protection. The status bar shows the lowest monitored balance.
+Upgrades preserve individual rules and ignore the previous global threshold. The main switch pauses all rules. The status bar only counts windows with matching rules.
 
 **Commands**: `Quota Guard: Refresh Usage`, `Quota Guard: Toggle Guard`.
 

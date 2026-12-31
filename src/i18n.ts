@@ -52,9 +52,9 @@ const en = {
   modelId: 'Exact Antigravity model ID',
   save: 'Save',
   resetRule: 'Reset',
-  ruleHint: 'Unspecified models use the family or global threshold. Claude and GPT share a balance.',
+  ruleHint: 'Only saved rules apply. Claude and GPT share a balance.',
   uncertain: 'Model unknown · allowed',
-  global: 'Default',
+  displayOnly: 'Display only',
   exact: 'Exact model',
   saveError: 'Could not save settings'
 }
@@ -101,9 +101,9 @@ const zh: typeof en = {
   modelId: 'Antigravity 具体模型 ID',
   save: '保存',
   resetRule: '还原',
-  ruleHint: '未单独设置的型号沿用系列或全局阈值。Claude 与 GPT 共用额度。',
+  ruleHint: '只有保存的规则生效。Claude 和 GPT 共用额度。',
   uncertain: '模型未知 · 已放行',
-  global: '全局默认',
+  displayOnly: '仅展示',
   exact: '具体型号',
   saveError: '设置保存失败'
 }
@@ -150,9 +150,9 @@ const ja: typeof en = {
   modelId: 'Antigravity モデル ID',
   save: '保存',
   resetRule: '解除',
-  ruleHint: '個別指定がなければ系列または全体の設定を使用します。Claude と GPT は共通枠です。',
+  ruleHint: '保存したルールだけが有効です。Claude と GPT は共通枠です。',
   uncertain: 'モデル不明・許可',
-  global: '既定',
+  displayOnly: '表示のみ',
   exact: '個別モデル',
   saveError: '設定を保存できません'
 }
@@ -199,9 +199,9 @@ const de: typeof en = {
   modelId: 'Antigravity-Modell-ID',
   save: 'Speichern',
   resetRule: 'Zurücksetzen',
-  ruleHint: 'Ohne eigene Regel gilt der Familien- oder Standardwert. Claude und GPT teilen ein Kontingent.',
+  ruleHint: 'Nur gespeicherte Regeln gelten. Claude und GPT teilen ein Kontingent.',
   uncertain: 'Modell unbekannt · zugelassen',
-  global: 'Standard',
+  displayOnly: 'Nur Anzeige',
   exact: 'Einzelmodell',
   saveError: 'Speichern fehlgeschlagen'
 }

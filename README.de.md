@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-**Quota Guard** zeigt die verbleibenden Kontingente für Antigravity, Codex, Claude und Copilot in der Orca-Seitenleiste. Bei **10 % Restkontingent oder weniger** sendet das Plugin standardmäßig eine Desktop-Benachrichtigung und blockiert betroffene automatische Agentenstarts und Prompts. Manuelle Eingaben bleiben möglich.
+**Quota Guard** zeigt die verbleibenden Kontingente für Antigravity, Codex, Claude und Copilot in der Orca-Seitenleiste. Standardmäßig zeigt das Plugin nur den Verbrauch an. Nur gespeicherte Regeln lösen Warnungen oder Sperren aus. Manuelle Eingaben bleiben möglich.
 
 ## Quota Guard in Orca installieren
 
@@ -29,7 +29,7 @@ Die Angaben rechts zeigen das **Restkontingent**, die Balken den **Verbrauch**. 
 
 Die Seitenleiste übernimmt die Sprache von Orca (Deutsch, Englisch, Japanisch oder vereinfachtes Chinesisch, sonst Englisch). Unter **Weitere Einstellungen** findest du die übersetzten Optionen. Orcas eigene Einstellungs- und Befehlsnamen bleiben Englisch. Meldungen und Sperrgründe verwenden die zuletzt synchronisierte Sprache, anfangs Englisch. Öffne das Panel nach einem Sprachwechsel erneut, um sofort zu synchronisieren.
 
-Unter **Modellgrenzen** eine Antigravity-Familie (Gemini, Claude oder GPT) oder einen eigenständigen Anbieter (Codex, Claude Code oder Copilot) wählen, 1–50 % einstellen und **Speichern** drücken. Für **Einzelmodell** die vollständige Antigravity-ID aus `--model` eingeben, etwa `gemini-4-neon-high`. Einzelregeln haben Vorrang vor Familienwerten und dem Standard. **Zurücksetzen** entfernt eine Regel.
+Unter **Modellgrenzen** eine Antigravity-Familie (Gemini, Claude oder GPT) oder einen eigenständigen Anbieter (Codex, Claude Code oder Copilot) wählen, 1–50 % einstellen und **Speichern** drücken. Für **Einzelmodell** die vollständige Antigravity-ID aus `--model` eingeben, etwa `gemini-4-neon-high`. Einzelregeln haben Vorrang vor Familienwerten. Ohne passende Regel bleibt das Modell auch bei 0 % frei. **Zurücksetzen** entfernt eine Regel.
 
 Bei 15 % für Claude und 3 % für GPT lösen 8 % Restkontingent eine Warnung aus. Ein expliziter Claude-Start wird blockiert, GPT bleibt verfügbar. Das Kontingent bleibt gemeinsam. Die Regeln begrenzen keine Tokens pro Anfrage.
 
@@ -37,14 +37,13 @@ Bei 15 % für Claude und 3 % für GPT lösen 8 % Restkontingent eine Warnung aus
 
 | Einstellung | Standard | Funktion |
 | --- | --- | --- |
-| `minRemainingPercent` | `10` | Schwellenwert für das Restkontingent (1–50 %) |
 | `providerFilter` | `all` | Überwachte Anbieter (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
 | `actionMode` | `block` | Blockieren und benachrichtigen, mit `notify` nur benachrichtigen |
 | `includeSession` | `true` | Sitzung oder 5-Stunden-Fenster prüfen |
 | `includeWeekly` | `true` | Wochenkontingent prüfen |
 | `pollIntervalSeconds` | `60` | Sekunden zwischen lokalen Abfragen (15–600) |
 
-In der Seitenleiste kannst du den Schwellenwert einstellen oder den Schutz pausieren. Die Statusleiste zeigt das niedrigste überwachte Restkontingent.
+Beim Update bleiben Einzelregeln erhalten. Der bisherige globale Wert entfällt. Der Hauptschalter pausiert alle Regeln. Die Statusleiste berücksichtigt nur Fenster mit passenden Regeln.
 
 **Befehle**: `Quota Guard: Refresh Usage`, `Quota Guard: Toggle Guard`.
 

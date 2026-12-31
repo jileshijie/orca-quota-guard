@@ -2,7 +2,7 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Deutsch](README.de.md) · [日本語](README.ja.md)
 
-**Quota Guard** 在 Orca 侧边栏显示 Antigravity、Codex、Claude 和 Copilot 的剩余额度。默认情况下，受监控的额度降至 **10% 或更低**时，插件会发送桌面通知，并拦截匹配的 Agent 自动启动和自动提交的提示词。手动输入不受影响。
+**Quota Guard** 在 Orca 侧边栏显示 Antigravity、Codex、Claude 和 Copilot 的剩余额度。默认只展示用量。只有保存了匹配的规则才会提醒或拦截自动操作。手动输入不受影响。
 
 ## 如何在 Orca 安装 Quota Guard？
 
@@ -29,7 +29,7 @@ orca plugin install jileshijie/orca-quota-guard@main
 
 侧边栏跟随 Orca 界面语言，支持简体中文、英语、日语和德语，其他语言默认使用英语。展开侧边栏的**更多设置**即可使用本地化控件。Orca 原生设置和命令标题仍为英文。通知和拦截提示沿用面板上次同步的语言，首次同步前使用英文。切换语言后重新打开面板可立即同步。
 
-展开 **模型额度限制**，选择 Antigravity 的 Gemini、Claude、GPT 系列，或独立的 Codex、Claude Code、Copilot。滑动至 1%–50% 后点 **保存**。选择 **具体型号** 可填写 Antigravity 启动参数 `--model` 中的完整 ID，例如 `gemini-4-neon-high`。具体型号优先于系列，其次使用全局默认值。点 **还原** 清除单条规则。
+展开 **模型额度限制**，选择 Antigravity 的 Gemini、Claude、GPT 系列，或独立的 Codex、Claude Code、Copilot。滑动至 1%–50% 后点 **保存**。选择 **具体型号** 可填写 Antigravity 启动参数 `--model` 中的完整 ID，例如 `gemini-4-neon-high`。具体型号优先于系列。没有匹配规则时，即使余额为零也不会触发保护。点 **还原** 清除单条规则。
 
 规则比较的是剩余额度。假设 Claude 设为 15%，GPT 设为 3%，共享余额还剩 8%，此时会预警，明确启动 Claude 会被拦截，GPT 仍能启动。单独设置阈值不会拆分实际额度，也无法限制单次请求的 token 数。
 
@@ -37,14 +37,13 @@ orca plugin install jileshijie/orca-quota-guard@main
 
 | 设置项 | 默认值 | 作用 |
 | --- | --- | --- |
-| `minRemainingPercent` | `10` | 剩余比例触发阈值（1%–50%） |
 | `providerFilter` | `all` | 监控范围 (`all`, `antigravity`, `codex`, `claude`, `copilot`) |
 | `actionMode` | `block` | 拦截并通知，改为 `notify` 可只提醒 |
 | `includeSession` | `true` | 检查会话或 5 小时额度 |
 | `includeWeekly` | `true` | 检查周额度 |
 | `pollIntervalSeconds` | `60` | 读取本地数据的间隔（15–600 秒） |
 
-在侧边栏拖动滑块可调整阈值，也可以暂停保护。状态栏显示受监控窗口中的最低剩余比例。
+从旧版升级后，已保存的独立规则继续生效，旧全局阈值不再生效。总开关可暂停全部规则。状态栏只统计匹配规则的窗口。
 
 **快捷命令**：`Quota Guard: Refresh Usage`（手动刷新）、`Quota Guard: Toggle Guard`（开关保护）。
 
