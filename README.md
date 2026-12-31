@@ -4,6 +4,8 @@
 
 An Orca plugin that monitors local model usage readings (`orca-usage-readings.json`) and blocks automated agent launches and prompts when remaining quota drops to or below a configurable threshold (default: **10% remaining** / 90% used).
 
+Antigravity shows separate Gemini and 3P quota groups with 5-hour and weekly balances. Exhausted windows appear first.
+
 ## Features
 
 - **Automatic Guard Hooks**: Uses `agent.launch.before` and `agent.prompt.before` (with `onError: "pass"` so plugin errors never stall Orca).

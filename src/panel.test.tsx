@@ -47,4 +47,31 @@ describe('Quota Guard panel', () => {
     assert.equal(view.errors.length, 0)
     assert.equal(view.refusals.length, 0)
   })
+
+  it('puts exhausted 3P weekly first and keeps all four balances separate', async () => {
+    const entries = ['gemini-5h', '3p-5h', 'gemini-weekly', '3p-weekly'].map((windowName, i) => ({
+      ...mockSnapshot.entries[0],
+      key: 'local|antigravity|acc-1|' + windowName,
+      windowName,
+      windowMinutes: windowName.endsWith('weekly') ? 10080 : 300,
+      usedPercent: [29, 12, 75, 100][i],
+      remainingPercent: [71, 88, 25, 0][i],
+      resetAtMs: i === 3 ? 1799075684000 : null,
+      isBreached: i === 3
+    }))
+    const host = mockHost({
+      requests: {
+        'quota.getState': () => ({ ...mockSnapshot, entries, breachedKeys: [entries[3].key], lowestRemainingPercent: 0 })
+      }
+    })
+    const view = await mount(panelModule, { host })
+    assert.deepEqual(view.findAll({ type: 'Card' }).map(card => card.props.title).slice(1),
+      ['Antigravity · 3P', 'Antigravity · Gemini'])
+    assert.equal(view.find({ type: 'Badge', text: /已耗尽.*0/ })?.props.tone, 'danger')
+    assert.deepEqual(view.findAll({ type: 'Progress' }).map(bar => bar.props.value), [100, 12, 75, 29])
+    assert.equal(view.findAll({ type: 'Text', text: '每周' }).length, 2)
+    assert.ok(view.find({ type: 'Text', text: /重置时间/ }))
+    assert.deepEqual(view.errors, [])
+    assert.deepEqual(view.refusals, [])
+  })
 })

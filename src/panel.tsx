@@ -61,33 +61,71 @@ async function updateThreshold(value: number): Promise<void> {
   set(snapshotAtom, next)
 }
 
+function quotaLabel(entry: UsageEntry) {
+  const match = entry.provider === 'antigravity' && /^(gemini|3p)-(5h|weekly)$/.exec(entry.windowName)
+  if (!match) return { group: entry.provider, period: entry.windowName }
+  return {
+    group: 'Antigravity · ' + (match[1] === 'gemini' ? 'Gemini' : '3P'),
+    period: match[2] === '5h' ? '5 小时' : '每周'
+  }
+}
+
+function groupEntries(entries: UsageEntry[]) {
+  const groups = new Map<string, UsageEntry[]>()
+  for (const entry of [...entries].sort((a, b) => a.remainingPercent - b.remainingPercent)) {
+    const key = JSON.stringify([quotaLabel(entry).group, entry.account])
+    const group = groups.get(key)
+    if (group) group.push(entry)
+    else groups.set(key, [entry])
+  }
+  return [...groups.values()]
+}
+
+function QuotaCards({ entries, threshold }: { entries: UsageEntry[]; threshold: number }) {
+  return (
+    <>
+      {groupEntries(entries).map((entries) => (
+        <Card key={entries[0].key} title={quotaLabel(entries[0]).group}>
+          <Stack gap="sm">
+            <Text muted size="xs">账号 {shortAccount(entries[0].account)}</Text>
+            {entries.map((entry) => (
+              <EntryRow key={entry.key} entry={entry} threshold={threshold} />
+            ))}
+          </Stack>
+        </Card>
+      ))}
+    </>
+  )
+}
+
 function EntryRow({ entry, threshold }: { entry: UsageEntry; threshold: number }) {
-  const tone: 'danger' | 'warning' | 'neutral' = entry.isBreached
+  const tone: 'danger' | 'warning' | 'neutral' = entry.remainingPercent === 0 || entry.isBreached
     ? 'danger'
     : entry.remainingPercent <= threshold + 10
       ? 'warning'
       : 'neutral'
 
   return (
-    <Card>
-      <Stack gap="xs">
-        <Row justify="between" align="center">
-          <Text weight="medium" size="sm">
-            {entry.provider} · {entry.windowName}
-          </Text>
-          <Badge tone={tone}>剩余 {entry.remainingPercent}%</Badge>
-        </Row>
-        <Progress label={`${entry.provider} used`} labelHidden value={entry.usedPercent} />
-        <Row justify="between" align="center">
-          <Text muted size="xs">
-            账号 {shortAccount(entry.account)} · 已用 {entry.usedPercent}%
-          </Text>
-          <Text muted size="xs">
-            <RelativeTime at={entry.sampledAtMs} />
-          </Text>
-        </Row>
-      </Stack>
-    </Card>
+    <Stack gap="xs">
+      <Row justify="between" align="center">
+        <Text weight="medium" size="sm">
+          {quotaLabel(entry).period}
+        </Text>
+        <Badge tone={tone}>{entry.remainingPercent === 0 ? '已耗尽 · ' : ''}剩余 {entry.remainingPercent}%</Badge>
+      </Row>
+      <Progress label={`${entry.provider} ${entry.windowName} used`} labelHidden value={entry.usedPercent} />
+      {entry.resetAtMs !== null && (
+        <Text muted size="xs">重置时间 {new Date(entry.resetAtMs).toLocaleString('zh-CN')}</Text>
+      )}
+      <Row justify="between" align="center">
+        <Text muted size="xs">
+          已用 {entry.usedPercent}%
+        </Text>
+        <Text muted size="xs">
+          <RelativeTime at={entry.sampledAtMs} />
+        </Text>
+      </Row>
+    </Stack>
   )
 }
 
@@ -154,11 +192,9 @@ export default function Panel() {
       ) : (
         <Stack gap="xs">
           <Text weight="semibold" size="xs" muted>
-            当前活跃窗口（按最新采样）
+            当前额度（剩余最少的优先）
           </Text>
-          {latestEntries.map((entry) => (
-            <EntryRow key={entry.key} entry={entry} threshold={snapshot.minRemainingPercent} />
-          ))}
+          <QuotaCards entries={latestEntries} threshold={snapshot.minRemainingPercent} />
         </Stack>
       )}
 
@@ -169,9 +205,7 @@ export default function Panel() {
             <Text weight="semibold" size="xs" muted>
               其他账号/历史记录（不触发拦截）
             </Text>
-            {otherEntries.slice(0, 6).map((entry) => (
-              <EntryRow key={entry.key} entry={entry} threshold={snapshot.minRemainingPercent} />
-            ))}
+            <QuotaCards entries={otherEntries.slice(0, 6)} threshold={snapshot.minRemainingPercent} />
           </Stack>
         </>
       )}

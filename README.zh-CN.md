@@ -4,6 +4,8 @@
 
 一个 Orca 插件：定时读取本机模型用量文件（`orca-usage-readings.json`），当剩余额度低于或等于设定阈值（默认 **10%**，即已用 ≥ 90%）时，自动拦截新启动的 Agent 和自动提交的 Prompt，并发送桌面通知。
 
+Antigravity 按 Gemini 和 3P 额度组分别显示 5 小时和每周余额，已耗尽的窗口排在最前。
+
 ## 功能特性
 
 - **自动保护钩子（Hooks）**：通过 `agent.launch.before` 和 `agent.prompt.before` 实现拦截（配置 `onError: "pass"`，插件异常时不会卡死 Orca）。

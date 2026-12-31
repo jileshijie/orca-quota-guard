@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "quota-guard",
   "name": "Quota Guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Monitors Orca model usage readings and blocks automated agent launches/prompts when remaining quota drops to or below the configured threshold (default 10%).",
   "engines": {
     "orca": ">=1.4.248"
